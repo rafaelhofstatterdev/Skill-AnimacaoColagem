@@ -69,6 +69,7 @@ python scripts/generate_audio.py \
   --voice Luciana
 ```
 - Confira em `out/audio_timing.json` se todas as cláusulas terminam antes do frame de corte/flash do beat seguinte.
+- Para locução humana gravada depois, passe `--no-voice` (gera só trilha + SFX/foley em `-21 dBFS` com headroom limpo, preservando `out/audio_timing.json` para leitura).
 - Para garantir `sync ≥ 78%`, inclua `dips_sec` (`~80–90ms` antes dos grandes cortes) e pares `whip` + `thud` alinhados aos picos visuais.
 
 ### Passo 4 — Montar as Cenas 2.5D em Código

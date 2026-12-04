@@ -100,6 +100,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out-timing", type=Path, required=True, help="Caminho do JSON de timings reais")
     p.add_argument("--voice", default="Luciana", help="Voz do macOS `say` (padrão: Luciana)")
     p.add_argument("--sr", type=int, default=48000, help="Sample rate (padrão: 48000)")
+    p.add_argument("--no-voice", action="store_true", help="Gera apenas trilha musical e SFX/foley sem narração TTS (para locução humana)")
     return p.parse_args()
 
 
@@ -121,6 +122,18 @@ def main() -> int:
         tmp_dir = Path(tmp)
         for c in spec.get("clauses", []):
             max_dur = float(c["max_end_sec"]) - float(c["start_sec"])
+            if args.no_voice:
+                timing_records.append({
+                    "id": c["id"],
+                    "beat": c.get("beat", ""),
+                    "text": c["text"],
+                    "start_sec": round(float(c["start_sec"]), 3),
+                    "end_sec": round(float(c["max_end_sec"]), 3),
+                    "duration_sec": round(max_dur, 3),
+                    "word_count": len(c["text"].split()),
+                })
+                continue
+
             rate = int(c.get("base_rate", 215))
             pcm, real_dur = synthesize_clause(c["text"], args.voice, rate, max_dur, sr, tmp_dir, c["id"])
             i0 = int(round(float(c["start_sec"]) * sr))
@@ -137,11 +150,14 @@ def main() -> int:
                 "word_count": len(c["text"].split()),
             })
 
-    # Sidechain ducking na trilha musical sob a voz
-    win = int(0.06 * sr)
-    voice_sq = np.convolve(voice ** 2, np.ones(win) / win, mode="same")
-    voice_rms = np.sqrt(voice_sq + 1e-12)
-    duck = 1.0 - 0.52 * np.clip(voice_rms / 0.14, 0.0, 1.0)
+    # Sidechain ducking na trilha musical sob a voz (ou trilha cheia em --no-voice)
+    if args.no_voice:
+        duck = np.ones(n_samples, dtype=np.float64)
+    else:
+        win = int(0.06 * sr)
+        voice_sq = np.convolve(voice ** 2, np.ones(win) / win, mode="same")
+        voice_rms = np.sqrt(voice_sq + 1e-12)
+        duck = 1.0 - 0.52 * np.clip(voice_rms / 0.14, 0.0, 1.0)
 
     # Cama musical contínua em Ré menor + swell no clímax
     vib = 1.0 + 0.0022 * np.sin(2 * np.pi * 4.2 * t)
@@ -241,7 +257,8 @@ def main() -> int:
 
     stereo = np.stack([voice + music_l + sfx_l, voice + music_r + sfx_r], axis=1)
     rms = float(np.sqrt(np.mean(stereo ** 2) + 1e-12))
-    target_rms = 10.0 ** (-19.2 / 20.0)
+    target_db = -21.0 if args.no_voice else -19.2
+    target_rms = 10.0 ** (target_db / 20.0)
     stereo = np.tanh(stereo * (target_rms / max(1e-6, rms)) * 1.15) * 0.88
 
     pcm16 = np.clip(stereo * 32767.0, -32768, 32767).astype(np.int16)
