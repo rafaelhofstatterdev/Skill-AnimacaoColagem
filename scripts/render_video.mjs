@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { chromium } from "playwright-core";
+
+const requireFromCwd = createRequire(path.join(process.cwd(), "package.json"));
+const { chromium } = requireFromCwd("playwright-core");
 
 function parseArgs(argv) {
   const opts = {
