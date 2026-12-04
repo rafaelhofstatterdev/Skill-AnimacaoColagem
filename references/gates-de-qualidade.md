@@ -1,6 +1,6 @@
 # Gates de Qualidade (`G1–G7`) e Troubleshooting Validado
 
-Todos os vídeos gerados pela skill devem passar pela auditoria determinística de `scripts/verify_video.py`, baseada diretamente nas medições dos 3 vídeos de referência.
+Todos os vídeos gerados pela skill devem passar pela auditoria determinística de `scripts/verify_video.py`, baseada diretamente nas medições dos 3 vídeos de referência e validada em peças de 10s, 60s e 101s.
 
 ---
 
@@ -20,22 +20,21 @@ Todos os vídeos gerados pela skill devem passar pela auditoria determinística 
 
 ## 2. Guia de Diagnóstico e Correções Testadas em Produção
 
-Estes ajustes foram validados empiricamente ao levar um vídeo real de `3/7` para `7/7 PASS`:
-
-1. **`G3` reprovou (`p90_speed_px_s < 140 px/s`):**
-   - *Causa:* com `~60%` dos quadros em *hold* (`speed = 0`), o percentil 90 exige que boa parte dos `~40%` de quadros ativos tenha deslocamento contínuo, não apenas nos *whips*.
-   - *Correção:* evite keyframes quase estáticos entre entradas e saídas. Dê amplitude contínua de `desk_pan_25d` (`~80–160 px` no beat) e `slow_push_in` / `slow_pull_out` (`1.06 → 1.30 → 0.91`), não apenas `1.00 → 1.04`.
-2. **`G5` reprovou por vinheta alta (`vig > 0.78` em cenas de pergaminho claro):**
-   - *Causa:* pergaminhos claros possuem cantos naturalmente luminosos; um raio `rOuter = 0.78 * H` quase não escurece os cantos superiores (`vig` local chega a `1.60+`).
-   - *Correção:* em cenas claras (`parchment`), feche a vinheta para `rInner = 0.26 * W`, `rOuter = 0.58 * H` e `vignetteStrength = 0.76–0.78` (parando em `0.50` com `0.44 * strength`). Em cenas escuras (`wood_desk`), adicione um *spot cone* suave no centro (`alpha = 0.26`) se `Y < 50`.
-3. **`G6` reprovou por `laplacian_var > 1250`:**
-   - *Causa:* ilustrações de gravura em alta resolução combinadas com render CRF 16 e grão forte geram energia de alta frequência bem acima dos vídeos comprimidos de referência (`871–1074`).
-   - *Correção:* aplique suavização óptica pré-grão (`ctx.filter = "blur(0.55px)"` no buffer composto da cena antes de desenhar o grão `12 fps`), opcionalmente `blur(0.85px)` no `Z0` distante, e mantenha `grain` em `overlay` com `alpha = 0.05` e `paperFiber` em `multiply` com `alpha = 0.11`.
-4. **`G7` reprovou por `sync < 78%`:**
-   - *Causa:* quando a voz já está falando exatamente no instante de um *whip* ou corte, o RMS de áudio já está alto e o transiente do SFX não gera salto `>= 3.5 dB`.
-   - *Correção:* adicione um micro-dip de `80–90 ms` (`-55%`) na trilha musical `60–100 ms` antes de cada corte/whip principal e dispare um par `whip + thud` firme logo após o dip.
-5. **Problemas Visuais Comuns Detectados na Inspeção das Pranchas:**
-   - *Texto cortado nas bordas laterais:* reduza títulos gigantes em `Z1` de `112–138px` para `92–116px` em `720px` de largura.
-   - *Alfinete sobrepondo letras em placas rasgadas:* aumente a largura da placa em `+40px` ou mova os pinos para `±(w/2 - 28)`.
-   - *Sujeito entrando atrasado / borda espelhada visível após whip:* não comece `B2_CAM` em `x = -420` por `9` frames; comece em `x = -250` assentando em `7–8` frames.
-   - *Corte de beat caindo no meio de um hold de `12 fps`:* alinhe os índices de corte de beat em múltiplos exatos do passo `2.5` (`F000`, `F100`, `F200`, `F300`, etc.) e force o script de render a não reutilizar o PNG anterior quando mudar de beat.
+1. **`G3` reprovou (`p90_speed_px_s < 140 px/s`) em vídeos de 60s–120s:**
+   - *Causa:* com `~60%` dos quadros em *hold* (`speed = 0`), beats de `3–4s` com pans curtos (`±60 px`) derrubam o `p90` para `~125–135 px/s`.
+   - *Correção:* use `makeBeatCamera` com deslocamento contínuo de `-106 → +108 px` durante o beat e `settleF = 7–9` frames, além de `whips ±350 / ±520 px` nas entradas/saídas.
+2. **`G4` reprovou (`mean_parallax_std_px < 1.4 px`):**
+   - *Causa:* `focalDistance = 920` com `Z0 = -350` gera fator diferencial pequeno (`0.46`) se os *whips* forem curtos.
+   - *Correção:* encurte `FOCAL_25D = 500`, recue o fundo para `Z0 = -560` (`pf = 0.47`) e traga `Z3/Z4` para `+140 / +200` (`pf = 1.67`), elevando o diferencial de paralaxe para `1.20` (`G4 ~1.5–1.7 px`).
+3. **`G5` reprovou por vinheta alta (`vig > 0.78` em cenas de pergaminho claro):**
+   - *Correção:* em cenas claras (`parchment`), feche a vinheta para `rInner = 0.26 * W`, `rOuter = 0.58 * H` e `vignetteStrength = 0.74–0.78`. Em madeira escura (`wood`), adicione *spot cone* suave (`alpha = 0.25`) para manter `Y ∈ [95, 118]`.
+4. **`G6` reprovou por `laplacian_var > 1250` (especialmente com legendas brancas flutuantes):**
+   - *Causa:* contorno grosso (`lineWidth ≥ 5px`) em legenda branca pura somado a pergaminho nítido adiciona energia de alta frequência acima de `1250`.
+   - *Correção:* mantenha o contorno da legenda karaokê fino (`lineWidth = 3.6px` + `shadowBlur = 9`) e aumente o desfoque de profundidade em `Z0` (`blur(2.65px)` no pergaminho e `blur(2.05px)` na madeira). Isso leva `laplacian_var` para `~1100–1180` preservando cortes e texto perfeitamente nítidos.
+5. **`G7` reprovou por `sync < 78%` com narração humana contínua ou no modo `--no-voice`:**
+   - *Causa:* fala humana contínua em `-16 dBFS` mantém o RMS alto entre 50 ms bins consecutivos, mascarando *whips* e *thuds* internos se eles estiverem fracos (`gain < 0.5`).
+   - *Correção:* use micro-dip pré-corte de `50 ms` (`width = 0.028s`) tanto na trilha quanto na atenuação de respiração (`-55%`) imediatamente antes do corte (`b_t - 0.07s`), seguido de `whip` curto (`0.05s`) + `thud` percussivo (`attack = 0.001s, decay = 0.14s`) em `scripts/mix_human_voice.py`.
+6. **Checklist de Inspeção Visual:**
+   - Legenda karaokê em **1 linha única**, branco `#FFFFFF` + ativo `#D99A00`, **sem caixa preta e sem sombra laranja**.
+   - Endcard **sem excesso de molduras**, retrato P&B recortado integrado ao fundo, logo pequeno e CTA com proposta de valor em `Barlow Condensed`.
+   - Sem *whip-out* no último beat (`holdEnd = true`), para o CTA permanecer estável até o último quadro.
