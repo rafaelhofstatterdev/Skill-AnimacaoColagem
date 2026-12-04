@@ -1,0 +1,60 @@
+{
+  "duration_sec": 10.0,
+  "seed": 1848,
+  "pulse_interval_sec": 0.5,
+  "chord_swell_sec": 6.65,
+  "dips_sec": [3.10, 5.02, 6.50, 7.98],
+  "clauses": [
+    {
+      "id": "c1_hook",
+      "beat": "B01",
+      "text": "Em mil oitocentos e quarenta e oito, um livreto abalou o mundo.",
+      "start_sec": 0.16,
+      "max_end_sec": 3.08,
+      "base_rate": 212
+    },
+    {
+      "id": "c2_conflict",
+      "beat": "B02",
+      "text": "Fábricas exigiam dezesseis horas por dia.",
+      "start_sec": 3.36,
+      "max_end_sec": 4.92,
+      "base_rate": 226
+    },
+    {
+      "id": "c3_turn",
+      "beat": "B02",
+      "text": "Mas a classe trabalhadora despertou.",
+      "start_sec": 5.14,
+      "max_end_sec": 6.46,
+      "base_rate": 225
+    },
+    {
+      "id": "c4_climax",
+      "beat": "B03",
+      "text": "Nada a perder. Só as próprias correntes.",
+      "start_sec": 6.90,
+      "max_end_sec": 9.65,
+      "base_rate": 195
+    }
+  ],
+  "sfx": [
+    { "type": "thud", "t": 0.10, "freq": 125, "gain": 0.52, "decay": 0.25 },
+    { "type": "tick", "t": 1.00, "freq": 1400, "gain": 0.22 },
+    { "type": "tick", "t": 1.35, "freq": 1620, "gain": 0.24 },
+    { "type": "tick", "t": 1.70, "freq": 1920, "gain": 0.30 },
+    { "type": "pen", "t": 2.25, "span": 0.16, "gain": 0.18 },
+    { "type": "whip", "t": 3.18, "span": 0.11, "gain": 0.52, "pan": 0.4 },
+    { "type": "thud", "t": 3.33, "freq": 120, "gain": 0.52, "decay": 0.18 },
+    { "type": "tick", "t": 3.55, "freq": 1950, "gain": 0.32 },
+    { "type": "tick", "t": 4.05, "freq": 1950, "gain": 0.30 },
+    { "type": "tick", "t": 4.55, "freq": 1950, "gain": 0.30 },
+    { "type": "whip", "t": 5.16, "span": 0.10, "gain": 0.62, "pan": -0.3 },
+    { "type": "thud", "t": 5.26, "freq": 140, "gain": 0.65, "decay": 0.22 },
+    { "type": "whip", "t": 6.54, "span": 0.10, "gain": 0.45, "pan": 0.0 },
+    { "type": "flash", "t": 6.65, "gain": 0.78 },
+    { "type": "metal", "t": 8.10, "gain": 0.36 },
+    { "type": "thud", "t": 8.10, "freq": 140, "gain": 0.55, "decay": 0.32 },
+    { "type": "thud", "t": 8.60, "freq": 95, "gain": 0.36, "decay": 0.18 }
+  ]
+}
