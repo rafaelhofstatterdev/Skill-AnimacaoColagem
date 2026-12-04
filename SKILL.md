@@ -25,6 +25,9 @@ Skill completa e auditável para produzir vídeos verticais (`9:16`) no estilo *
 | **Câmera & Transições** | `slow_push_in` / `pull_out` (`6–12%/s`), `desk_pan_25d`, `whip_pan` (`1000–2800 px/s` + blur direcional + RGB split), *white flash* ou *particle dissolve* | [Bíblia de Estilo](./references/biblia-estilo-documentario-25d.md) |
 | **Luz, Cor & Textura** | Viés quente `R-B ∈ [35, 58]`, vinheta radial `0.35–0.78`, acento único carmim (`#962420`), `blur(0.55px)` pré-grão + `laplacian_var ∈ [700, 1250]` | [Gates e Troubleshooting](./references/gates-de-qualidade.md) |
 | **Áudio & Sync AV** | 3 trilhas (locução + cama contínua com *ducking* + SFX), `silêncio ≤ 1.0%`, `sync evento↔onset ≥ 78%`, master `-19.2 dBFS` | [Bíblia de Estilo](./references/biblia-estilo-documentario-25d.md) |
+| **Enquadramento & Área Segura** | Composição centralizada; nenhum elemento cortado em nenhum quadro (exceto whips). Conteúdo em `x ∈ [40, 680]`, `y ∈ [64, 975]`. Use `fitCameraToSafeArea(...)` de [safeFrame.ts](./templates/engine/safeFrame.ts) em todo beat e `layoutProblems(...)` antes do render. **Enquadramento vence o G3** | [safeFrame.ts](./templates/engine/safeFrame.ts) |
+| **Legenda Karaokê** | 1 linha só, até 5 palavras, palavra ativa em **ocre `#D08A2A`**, faixa própria abaixo de `y=975` (nada atrás dela), tempos por palavra de [transcribe_words.py](./scripts/transcribe_words.py) | [karaokeSubs.ts](./templates/engine/karaokeSubs.ts) |
+| **Imagens Reais** | Pessoa, obra, lugar ou objeto real citado na narração → buscar imagem real ([fetch_commons.py](./scripts/fetch_commons.py) ou web) e tratar no estilo editorial (recorte com borda de papel, sépia, grão). Nunca trocar por ícone genérico. Registrar créditos | [fetch_commons.py](./scripts/fetch_commons.py) |
 
 ---
 
@@ -35,6 +38,12 @@ Skill completa e auditável para produzir vídeos verticais (`9:16`) no estilo *
 2. Garanta dependências instaladas:
    - Node: `typescript`, `vite`, `playwright-core` (com Chromium instalado no cache Playwright ou `/Applications/Google Chrome.app`).
    - Python: `numpy`, `pillow` + binários `ffmpeg` e `ffprobe`.
+
+### Passo 0b — Locução Humana e Legenda
+Se houver locução gravada, transcreva com tempos por palavra e ancore cada beat no índice da palavra:
+```bash
+python scripts/transcribe_words.py --audio narracao.mp3 --out src/doc25d/words.json
+```
 
 ### Passo 1 — Roteiro, Cláusulas e Mapeamento Visual
 Leia [./references/roteiro-e-ritmo.md](./references/roteiro-e-ritmo.md) e estruture o roteiro em beats de `2.5–3.5s` (`ASL`):
