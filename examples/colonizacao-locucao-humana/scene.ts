@@ -543,7 +543,6 @@ function renderEndCard(ctx: CanvasRenderingContext2D, f: number, tLocal: number,
   ctx.translate(-W / 2, -H / 2);
   drawEndCard(ctx, Math.max(0, qt), {
     headline: ["ENTENDA POR QUE O BRASIL", "É ASSIM DE VERDADE."],
-    sub: "HISTÓRIA E ECONOMIA, DO BOLSO PARA O CONCEITO",
     button: "SEGUE O @URAFAZITOS",
     portrait: assets.photos.rafaelCut,
     signature: assets.signature,

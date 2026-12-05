@@ -3,14 +3,14 @@
  *
  * Objetivo: quem vê pensa "vou seguir". O protagonista é a proposta de valor, não a marca.
  * - Retrato do autor recortado em P&B (scripts/cutout_portrait.py) integrado ao palco, com halo quente.
- * - Manchete de valor em 2 linhas (gelo + ocre), linha de apoio, um único botão ocre e logo pequeno.
+ * - Manchete de valor em 2 linhas (gelo + ocre) e o botão "SEGUE" grande como CTA principal; logo pequeno.
  * - Proibido: cartão/placa, borda na foto, bloco ocre atrás da foto, código "T.01", linha de fonte,
  *   frase genérica ("salva e segue") ou eco da tese do vídeo.
  * - Tudo em Barlow Condensed; tudo acima de y = 975 (área segura). Câmera sem whip-out no fim.
  */
 export interface EndCardContent {
   headline: [string, string]; // linha 1 em gelo, linha 2 em ocre
-  sub: string; // proposta de valor em uma linha curta
+  sub?: string; // opcional: o botão de seguir é o CTA principal, prefira omitir
   button: string; // ex.: "SEGUE O @URAFAZITOS"
   portrait: HTMLImageElement; // recorte P&B com fundo transparente
   signature?: HTMLImageElement; // letreiro/assinatura (fica pequeno)
@@ -102,7 +102,7 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
 
   // Linha de apoio
   const pS = clamp01((t - 0.9) / 0.3);
-  if (pS > 0) {
+  if (pS > 0 && c.sub) {
     ctx.globalAlpha = pS * 0.92;
     const size = fit(ctx, c.sub, 700, 28, W - 120);
     ctx.font = `700 ${size}px ${FONT}`;
@@ -111,15 +111,15 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
   }
 
   // Botão CTA (único elemento de ação)
-  const pB = backOut((t - 1.15) / 0.3);
+  const pB = backOut((t - (c.sub ? 1.15 : 0.95)) / 0.3);
   if (pB > 0) {
     ctx.globalAlpha = 1;
     const pulse = t > 1.8 ? 1 + 0.035 * Math.sin((t - 1.8) * Math.PI * 2 * 0.9) : 1;
     ctx.save();
-    ctx.translate(cx, 812);
+    ctx.translate(cx, c.sub ? 812 : 790);
     ctx.scale(pB * pulse, pB * pulse);
-    const bw = 380;
-    const bh = 64;
+    const bw = c.sub ? 380 : 500;
+    const bh = c.sub ? 64 : 92;
     ctx.fillStyle = "rgba(10,7,4,0.8)";
     ctx.beginPath();
     ctx.roundRect(-bw / 2 + 5, -bh / 2 + 5, bw, bh, 3);
@@ -128,7 +128,7 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
     ctx.beginPath();
     ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 3);
     ctx.fill();
-    const size = fit(ctx, c.button, 800, 34, bw - 40);
+    const size = fit(ctx, c.button, 800, c.sub ? 34 : 50, bw - 40);
     ctx.font = `800 ${size}px ${FONT}`;
     ctx.fillStyle = C.charcoal;
     ctx.fillText(c.button, 0, 2);
