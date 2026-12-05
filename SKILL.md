@@ -52,6 +52,12 @@ Leia [./references/roteiro-e-ritmo.md](./references/roteiro-e-ritmo.md) e [./ref
 
 ### Passo 2 — Buscar Imagens Reais, Gerar Ilustrações e Recortar Retrato P&B
 1. Busque fotos/gravuras reais citadas na narração com [./scripts/fetch_commons.py](./scripts/fetch_commons.py) registrando créditos.
+   - Sem foto no Commons: use a imagem principal do verbete da Wikipédia (`--wikipedia pt`); se ainda faltar, busque na web. Licença "Conteúdo restrito"/fair use em `*.credits.json`: avise o usuário antes de publicar.
+   - Trate a foto no estilo editorial com [./scripts/stylize_photo.py](./scripts/stylize_photo.py) (`--tone sepia --frame torn` para personagens históricos; amplia fotos pequenas de verbete):
+     ```bash
+     python scripts/fetch_commons.py --query "Caio Prado Júnior" --wikipedia pt --pick 0 --out public/doc25d/raw/caio.jpg
+     python scripts/stylize_photo.py --in public/doc25d/raw/caio.jpg --out public/doc25d/assets/caio_cutout.png --tone sepia --frame torn --size 560
+     ```
 2. Prepare backdrops (`9:16`) e cutouts sobre `#FFFFFF` com [./scripts/prepare_assets.py](./scripts/prepare_assets.py):
    ```bash
    python scripts/prepare_assets.py \

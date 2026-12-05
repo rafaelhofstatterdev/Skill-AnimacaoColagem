@@ -15,6 +15,7 @@ Skill-AnimacaoColagem/
 ├── scripts/
 │   ├── fetch_commons.py                         # Busca de imagens reais no Wikimedia Commons + créditos
 │   ├── prepare_assets.py                        # Padronização 9:16, recorte anti-halo e grão 12fps
+│   ├── stylize_photo.py                   # Foto real -> recorte editorial (sépia/P&B, borda de papel)
 │   ├── cutout_portrait.py                       # Recorte P&B transparente com fade nos ombros (endcard)
 │   ├── transcribe_words.py                      # Extração pura de timestamps por palavra
 │   ├── mix_human_voice.py                       # Whisper word-timestamps + karaokê 1-linha + mix trilha/SFX

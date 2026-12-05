@@ -6,6 +6,7 @@ para tratar no estilo editorial com stylize_photo.py.
 Uso:
   python scripts/fetch_commons.py --query "Caio Prado Júnior" --list
   python scripts/fetch_commons.py --query "Caio Prado Júnior" --pick 0 --out public/doc25d/raw/caio_prado.jpg
+  python scripts/fetch_commons.py --query "Caio Prado Júnior" --wikipedia pt --pick 0 --out raw/caio.jpg
 
 --list mostra os candidatos (título, licença, autor, tamanho). --pick N baixa o candidato N e
 grava <out>.credits.json com a licença e a atribuição: cite-as na descrição do vídeo.
@@ -59,16 +60,38 @@ def search(query: str, limit: int) -> list[dict]:
     return out
 
 
+def wikipedia_image(title: str, lang: str) -> list[dict]:
+    """Imagem principal do verbete (útil para pessoas sem foto no Commons)."""
+    api = f"https://{lang}.wikipedia.org/w/api.php"
+    q = {"action": "query", "format": "json", "prop": "pageimages", "piprop": "name", "titles": title, "redirects": "1"}
+    pages = json.loads(get(api + "?" + urllib.parse.urlencode(q)))["query"]["pages"]
+    name = next(iter(pages.values())).get("pageimage")
+    if not name:
+        return []
+    q = {"action": "query", "format": "json", "titles": f"File:{name}", "prop": "imageinfo",
+         "iiprop": "url|size|extmetadata", "iiurlwidth": "1600"}
+    info = next(iter(json.loads(get(api + "?" + urllib.parse.urlencode(q)))["query"]["pages"].values()))
+    ii = info["imageinfo"][0]
+    md = ii.get("extmetadata", {})
+    return [{
+        "title": info["title"], "url": ii.get("url"), "page": ii.get("descriptionurl"),
+        "size": f'{ii.get("width")}x{ii.get("height")}',
+        "license": strip_html(md.get("LicenseShortName", {}).get("value", "?")),
+        "artist": strip_html(md.get("Artist", {}).get("value", "?")),
+    }]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--query", required=True)
     ap.add_argument("--limit", type=int, default=10)
+    ap.add_argument("--wikipedia", metavar="LANG", help="usar a imagem principal do verbete --query nesta Wikipédia (ex.: pt)")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--pick", type=int)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
 
-    cands = search(a.query, a.limit)
+    cands = wikipedia_image(a.query, a.wikipedia) if a.wikipedia else search(a.query, a.limit)
     if a.list or a.pick is None:
         for i, c in enumerate(cands):
             print(f'[{i}] {c["title"]} | {c["size"]} | {c["license"]} | {c["artist"][:60]}\n     {c["page"]}')
