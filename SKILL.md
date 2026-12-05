@@ -34,6 +34,21 @@ Skill completa e auditável para produzir vídeos verticais (`9:16`) no estilo *
 
 ---
 
+## Decisões Validadas com o Usuário (v3 aprovada, 2026-12-04)
+
+Regras fechadas no vídeo "O sentido da colonização" (101 s, locução humana, versão aprovada como "perfeita"):
+
+1. **Imagens reais sem pedir permissão:** sempre que ajudar (pessoa, obra, lugar ou objeto real citado), buscar imagem real na internet (`fetch_commons.py`, `--wikipedia pt`, ou web) e aplicar o estilo aprovado: `stylize_photo.py --tone sepia --frame torn`, desenhada no `Z2` com alfinete vermelho no topo, sombra na mesa e entrada caindo (`easeOutBack`). Licença restrita/fair use: avisar antes de publicar.
+2. **Nada cortado, nunca:** composição centralizada; conteúdo a `~90%` do layout nominal; pan de cada beat de `-A` a `+A` com `maxPan(...)`; `fitCameraToSafeArea` só como rede de segurança. Inspecionar `corte + 9` e `corte_seguinte − 14` de todos os beats antes do render.
+3. **Legenda karaokê:** 1 linha, palavra ativa em ocre `#D99A00`, faixa própria abaixo de `y = 975`, desenhada depois do pós-processamento.
+4. **Cartão final:** sem molduras; retrato do autor recortado em P&B (`cutout_portrait.py`) integrado à mesa com halo quente; manchete de valor em 2 linhas (gelo + ocre); **botão grande "SEGUE O @URAFAZITOS" como CTA principal**; **sem linha de apoio**, sem código "T.01", sem fonte, sem "salva e segue", sem eco da tese; logo pequeno (`~155 px`, `alpha 0.85`); câmera assenta e não faz whip-out.
+5. **Áudio com locução humana:** narração com `loudnorm I=-16`, `apad` até o fim do cartão final (~4 s após a última palavra), trilha `--no-voice` com `duration_sec` do vídeo inteiro, *sidechain* sob a voz, `whip`+`thud` em todo corte e `thud` nas entradas do cartão final.
+6. **Gates:** enquadramento vence o G3. O cartão final parado pode levar o G1 a `~65.7%` de hold: aceitável, reporte ao usuário em vez de mexer no cartão.
+
+Implementação de referência de todas as regras: [examples/colonizacao-locucao-humana/](./examples/colonizacao-locucao-humana/).
+
+---
+
 ## Runbook Passo a Passo
 
 ### Passo 0 — Setup do Projeto de Vídeo
