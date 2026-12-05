@@ -41,7 +41,7 @@ export function screenBox(
   return { x0: cx - (b.w * s) / 2, y0: cy - (b.h * s) / 2, x1: cx + (b.w * s) / 2, y1: cy + (b.h * s) / 2 };
 }
 
-function fits(cam: Pick<CameraState, "x" | "y" | "zoom">, boxes: SafeBox[], W: number, H: number): boolean {
+export function fits(cam: Pick<CameraState, "x" | "y" | "zoom">, boxes: SafeBox[], W: number, H: number): boolean {
   for (const b of boxes) {
     const r = screenBox(cam, b, W, H);
     if (r.x0 < SAFE.padX || r.x1 > W - SAFE.padX || r.y0 < SAFE.top || r.y1 > SAFE.bottom) return false;
@@ -83,4 +83,25 @@ export function layoutProblems(boxes: SafeBox[], W = 720, H = 1280): string[] {
   return boxes
     .filter((b) => !fits(neutral, [b], W, H))
     .map((b) => `${b.label ?? "elemento"} em (${b.x}, ${b.y}) ${b.w}×${b.h} sai da área segura`);
+}
+
+/**
+ * Amplitude máxima de pan (px de câmera) que mantém todas as caixas na área segura,
+ * com o zoom dado. Use para planejar o movimento de cada beat: a câmera anda de -A a +A
+ * (ou de -B a +B na vertical) e o enquadramento nunca corta nada. Limite superior `cap`.
+ */
+export function maxPan(boxes: SafeBox[], zoom: number, axis: "x" | "y", cap = 110, W = 720, H = 1280): number {
+  const ok = (a: number) =>
+    fits({ x: axis === "x" ? a : 0, y: axis === "y" ? a : 0, zoom }, boxes, W, H) &&
+    fits({ x: axis === "x" ? -a : 0, y: axis === "y" ? -a : 0, zoom }, boxes, W, H);
+  if (!ok(0)) return 0;
+  let lo = 0;
+  let hi = cap;
+  if (ok(cap)) return cap;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }

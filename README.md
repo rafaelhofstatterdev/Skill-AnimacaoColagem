@@ -28,6 +28,8 @@ Skill-AnimacaoColagem/
     └── engine/                                  # Motor TypeScript Opção A + karaoke.ts + safeFrame.ts
 ```
 
+Exemplo completo: [`examples/colonizacao-locucao-humana/`](./examples/colonizacao-locucao-humana/) (101 s, locução humana, foto real, cartão final sem moldura).
+
 ## Pré-requisitos
 
 - **Node.js 20+** (`vite`, `typescript`, `playwright-core` e Chromium headless)

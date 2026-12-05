@@ -45,7 +45,8 @@ O protagonista da tela final é o **motivo para seguir o perfil (proposta de val
    - Sublinha de proposta de valor/frequência (`27 px` Bold, ex.: *"HISTÓRIA E ECONOMIA SEM ENROLAÇÃO · TODA SEMANA"*).
    - Único botão de ação limpo em **`Ocre #D99A00`** (`340×56`, texto **`Carvão #25282A`**, ex.: `SEGUE O @URAFAZITOS`).
    - Assinatura/logo **discreto e pequeno** abaixo do botão (`w = 155 px`, `globalAlpha = 0.85`), nunca competindo com o CTA.
-4. **Câmera no beat final (`holdEnd = true`):**
+4. **Implementação:** [../templates/engine/endCard.ts](../templates/engine/endCard.ts) (`drawEndCard`), validado no exemplo `examples/colonizacao-locucao-humana` (manchete "ENTENDA POR QUE O BRASIL / É ASSIM DE VERDADE.", apoio "HISTÓRIA E ECONOMIA, DO BOLSO PARA O CONCEITO", botão "SEGUE O @URAFAZITOS").
+5. **Câmera no beat final (`holdEnd = true`):**
    - Assenta suavemente na entrada e **não** faz *whip-out* no último segundo, permitindo leitura limpa do CTA até o último quadro (`y` livre acima da última frase da legenda em `y = 1045`).
 
 ---

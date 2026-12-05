@@ -105,6 +105,9 @@ Seguindo [./references/padrao-reels-cta-e-karaoke.md](./references/padrao-reels-
 1. Configure `FOCAL_25D = 500`, `Z0 = -560` (`blur(2.05px–2.65px)`), `Z1 = -185`, `Z2 = 0`, `Z3 = +140`, `Z4 = +200`, pans contínuos (`~ -106 → +108 px`) + whips (`±350..520 px`) e valide com `fitCameraToSafeArea` / `layoutProblems` de [safeFrame.ts](./templates/engine/safeFrame.ts).
 2. Nos beats com legenda, renderize `drawKaraokeSubtitle(ctx, posterizeFrame(f, 30, 12) / 30, KARAOKE_LINES)` de [karaoke.ts](./templates/engine/karaoke.ts) **após** `applyPostProcess(...)` — texto branco `#FFFFFF`, destaque em **Ocre `#D99A00`**, contorno escuro fino, **sem caixa preta nem sombra laranja**, máximo 1 linha.
 3. No **beat final (Endcard CTA)** use `holdEnd = true` (sem *whip-out*), retrato P&B recortado integrado diretamente ao palco iluminado, 100% `Barlow Condensed`, proposta de valor forte explicando **por que seguir** + botão limpo em `#D99A00` + logo pequeno/discreto (`~155 px`), **zero excesso de molduras**.
+   - Template pronto: `drawEndCard(ctx, t, { headline: [linha1, linha2Ocre], sub, button, portrait, signature })` de [endCard.ts](./templates/engine/endCard.ts).
+4. **Movimento sem cortar nada:** planeje o pan de cada beat com `maxPan(boxes, zoomFinal, "x")` de [safeFrame.ts](./templates/engine/safeFrame.ts) (a câmera vai de `-A` a `+A`) e desenhe o conteúdo a `~90%` do layout nominal para sobrar folga. Nunca use só `fitCameraToSafeArea` para "salvar" um layout apertado: ele puxa a câmera para o centro e congela o beat (G1/G3 falham).
+5. Exemplo completo e testado: [examples/colonizacao-locucao-humana/](./examples/colonizacao-locucao-humana/).
 
 ### Passo 5 — Renderizar em Headless (`12fps/30fps`) + FFmpeg
 ```bash
