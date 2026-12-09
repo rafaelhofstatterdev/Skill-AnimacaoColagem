@@ -18,6 +18,7 @@ function parseArgs(argv) {
     fps: 30,
     port: 4179,
     beatCuts: [0, 100, 200],
+    noServer: false,
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -31,6 +32,7 @@ function parseArgs(argv) {
     else if (k === "--height" && v) { opts.height = Number(v); i++; }
     else if (k === "--fps" && v) { opts.fps = Number(v); i++; }
     else if (k === "--port" && v) { opts.port = Number(v); i++; }
+    else if (k === "--no-server") { opts.noServer = true; }
     else if (k === "--beat-cuts" && v) {
       opts.beatCuts = v.split(",").map((x) => Number(x.trim())).filter((n) => !Number.isNaN(n));
       i++;
@@ -40,6 +42,19 @@ function parseArgs(argv) {
 }
 
 function findChromiumExecutable() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
+  if (process.platform === "win32") {
+    const local = process.env.LOCALAPPDATA || "";
+    const win = [
+      path.join(local, "ms-playwright"),
+    ].filter(fs.existsSync).flatMap((c) => fs.readdirSync(c).filter((d) => d.startsWith("chromium-")).sort().reverse()
+      .map((d) => path.join(c, d, "chrome-win", "chrome.exe")));
+    for (const p of [...win,
+      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+      "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+      "C:/Program Files/Microsoft/Edge/Application/msedge.exe"]) if (fs.existsSync(p)) return p;
+  }
   const cacheDir = path.join(os.homedir(), "Library/Caches/ms-playwright");
   if (fs.existsSync(cacheDir)) {
     const entries = fs.readdirSync(cacheDir).filter((d) => d.startsWith("chromium-")).sort().reverse();
@@ -67,7 +82,7 @@ function startVitePreview(cwd, port) {
   return new Promise((resolve, reject) => {
     const proc = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
       cwd,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32",
     });
     let resolved = false;
     const onData = (chunk) => {
@@ -121,7 +136,7 @@ async function main() {
   }
 
   const exe = findChromiumExecutable();
-  const viteProc = await startVitePreview(cwd, opts.port);
+  const viteProc = opts.noServer ? { kill() {} } : await startVitePreview(cwd, opts.port);
 
   try {
     const browser = await chromium.launch({ executablePath: exe, headless: true });
@@ -130,7 +145,7 @@ async function main() {
       deviceScaleFactor: 1,
     });
 
-    await page.goto(`http://127.0.0.1:${opts.port}/${opts.html}?headless=1`, { waitUntil: "networkidle" });
+    await page.goto(`http://127.0.0.1:${opts.port}/${opts.html}?headless=1`, { waitUntil: "load", timeout: 60000 });
     await page.waitForFunction(() => window.__renderReady === true, { timeout: 15000 });
 
     const info = await page.evaluate(() => ({

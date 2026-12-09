@@ -33,11 +33,14 @@ Use [../templates/engine/karaoke.ts](../templates/engine/karaoke.ts) exatamente 
 
 ## 3. Tela Final / Endcard CTA (Sem Excesso de Molduras)
 
+> **Tempo:** o cartão entra durante a última frase da narração e o vídeo termina logo após a última palavra — nada de silêncio no fim (nem no começo: o vídeo abre na primeira palavra).
+
 O protagonista da tela final é o **motivo para seguir o perfil (proposta de valor)** — nunca o logotipo ou molduras decorativas:
 
 1. **Zero excesso de molduras:**
    - **Proibido:** caixa externa de cartão, borda retangular ao redor da foto, bloco colorido deslocado atrás do retrato, selo superior de código (`T.01`), linha de citação de fonte bibliográfica e frase genérica (*"Salva e segue"* / *"Salva para não esquecer"*).
 2. **Fotografia recortada P&B integrada ao palco:**
+   - **Fonte obrigatória:** sempre o retrato oficial `retrato-rafael-ocre.webp` do segundo cérebro (`design-systems/rafazitos/assets/`). Nenhuma outra foto.
    - Gere o recorte transparente com [../scripts/cutout_portrait.py](../scripts/cutout_portrait.py) (`640×640` RGBA P&B com fade suave nos últimos `14%` da base dos ombros).
    - Componha diretamente sobre o fundo iluminado pelo *spotlight* (`y ≈ -255`, largura `~370 px`, halo radial quente sutil atrás da silhueta e `applyZShadow`), sem borda nem bloco retangular.
 3. **Hierarquia 100% em `Barlow Condensed` (CTA protagonista):**

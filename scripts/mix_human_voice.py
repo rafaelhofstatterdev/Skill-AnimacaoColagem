@@ -99,7 +99,10 @@ def transcribe_words(audio_path: Path, language: str, repo: str) -> list[dict]:
         fw_model = repo.split("/")[-1].replace("faster-whisper-", "").replace("whisper-", "")
         print(f"[stt] mlx_whisper ausente; transcrevendo via faster_whisper ({fw_model})...")
         model = WhisperModel(fw_model, compute_type="int8")
-        segments, _ = model.transcribe(str(audio_path), language=language, word_timestamps=True)
+        # PCM via ffmpeg: evita incompatibilidades do PyAV (ex.: Windows) ao abrir o arquivo
+        _pcm = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(audio_path), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+                                            stdout=subprocess.PIPE, check=True).stdout, np.int16).astype(np.float32) / 32768.0
+        segments, _ = model.transcribe(_pcm, language=language, word_timestamps=True)
         for seg in segments:
             for w in (seg.words or []):
                 txt = (w.word or "").strip()

@@ -42,8 +42,16 @@ Regras fechadas no vídeo "O sentido da colonização" (101 s, locução humana,
 2. **Nada cortado, nunca:** composição centralizada; conteúdo a `~90%` do layout nominal; pan de cada beat de `-A` a `+A` com `maxPan(...)`; `fitCameraToSafeArea` só como rede de segurança. Inspecionar `corte + 9` e `corte_seguinte − 14` de todos os beats antes do render.
 3. **Legenda karaokê:** 1 linha, palavra ativa em ocre `#D99A00`, faixa própria abaixo de `y = 975`, desenhada depois do pós-processamento.
 4. **Cartão final:** sem molduras; retrato do autor recortado em P&B (`cutout_portrait.py`) integrado à mesa com halo quente; manchete de valor em 2 linhas (gelo + ocre); **botão grande "SEGUE O @URAFAZITOS" como CTA principal**; **sem linha de apoio**, sem código "T.01", sem fonte, sem "salva e segue", sem eco da tese; logo pequeno (`~155 px`, `alpha 0.85`); câmera assenta e não faz whip-out.
-5. **Áudio com locução humana:** narração com `loudnorm I=-16`, `apad` até o fim do cartão final (~4 s após a última palavra), trilha `--no-voice` com `duration_sec` do vídeo inteiro, *sidechain* sob a voz, `whip`+`thud` em todo corte e `thud` nas entradas do cartão final.
+5. **Áudio com locução humana:** narração com `loudnorm I=-16`, sem silêncio nas pontas (ver regras 8–9; o antigo `apad` de ~4 s após a última palavra foi abolido), trilha `--no-voice` com `duration_sec` do vídeo inteiro, *sidechain* sob a voz, `whip`+`thud` em todo corte e `thud` nas entradas do cartão final.
 6. **Gates:** enquadramento vence o G3. O cartão final parado pode levar o G1 a `~65.7%` de hold: aceitável, reporte ao usuário em vez de mexer no cartão.
+
+### Decisões de 2026-12-09 (vídeo "Ajuste fiscal", 92.6 s)
+
+7. **Retrato do cartão final é SEMPRE o oficial:** `retrato-rafael-ocre.webp` do segundo cérebro (`G:\Meu Drive\MemoriaIA\design-systems/rafazitos/assets/retrato-rafael-ocre.webp`, ou `design-systems/rafazitos/assets/` no cofre), recortado em P&B com `cutout_portrait.py`. Nunca usar outra foto (frames da gravação, recortes de thumbnails etc.).
+8. **Zero silêncio nas pontas:** o vídeo começa **na primeira palavra** e termina **logo após a última** (substitui o `apad` de ~4 s da regra 5). Corte a narração com `ffmpeg -ss <1ª palavra − 0.12 s> -to <fim da última + 0.15 s>` (fades de 30 ms/150 ms), desloque os timestamps de `words.json` e passe `--duration` = duração cortada ao `mix_human_voice.py`.
+9. **Cartão final entra durante a última frase falada:** `END_CARD_START` = início da última frase (ex.: "e criar condições..."), `END_CARD_SEC` = fim do áudio − `END_CARD_START` (~3–4 s); a frase deixa de ter beat próprio e a legenda karaokê continua sobre o cartão (`SUBS_K.draw` após o pós-processamento do cartão).
+10. **Quando o vídeo é só "fonte de áudio":** extraia o áudio (`ffmpeg -vn`), descarte a imagem; transcreva com `transcribe_words.py` e junte tokens partidos pelo Whisper ("R" "$" "78" → "R$ 78", "30" "%" → "30%") mantendo slots vazios para não deslocar índices.
+11. **Busca de foto de pessoa:** use o nome completo (`"Luiz Inácio Lula da Silva"`, não `"Lula"` — que retorna o molusco) e confira a imagem antes de estilizar.
 
 Implementação de referência de todas as regras: [examples/colonizacao-locucao-humana/](./examples/colonizacao-locucao-humana/).
 
@@ -123,6 +131,9 @@ Seguindo [./references/padrao-reels-cta-e-karaoke.md](./references/padrao-reels-
    - Template pronto: `drawEndCard(ctx, t, { headline: [linha1, linha2Ocre], button, portrait, signature })` (sem `sub`: o botão SEGUE é o CTA principal) de [endCard.ts](./templates/engine/endCard.ts).
 4. **Movimento sem cortar nada:** planeje o pan de cada beat com `maxPan(boxes, zoomFinal, "x")` de [safeFrame.ts](./templates/engine/safeFrame.ts) (a câmera vai de `-A` a `+A`) e desenhe o conteúdo a `~90%` do layout nominal para sobrar folga. Nunca use só `fitCameraToSafeArea` para "salvar" um layout apertado: ele puxa a câmera para o centro e congela o beat (G1/G3 falham).
 5. Exemplo completo e testado: [examples/colonizacao-locucao-humana/](./examples/colonizacao-locucao-humana/).
+
+### Windows
+`render_video.mjs` e `stills.mjs` procuram Chromium/Chrome/Edge em Windows, macOS e Linux (ou `CHROME_PATH`) e sobem o `vite preview` com `shell: true`. Se o preview não responder, suba-o à mão (`npx vite preview --port 4179 --strictPort`) e rode com `--no-server`. No Windows, rode `verify_video.py` com `PYTHONIOENCODING=utf-8`.
 
 ### Passo 5 — Renderizar em Headless (`12fps/30fps`) + FFmpeg
 ```bash
