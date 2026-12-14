@@ -21,7 +21,7 @@ import subprocess
 from pathlib import Path
 
 API = "https://commons.wikimedia.org/w/api.php"
-UA = "animacao-colagem-skill/1.0 (editorial collage tool)"
+UA = "animacao-colagem-skill/1.1 (https://github.com/rafaelhofstatterdev/Skill-AnimacaoColagem; editorial collage tool)"
 
 
 def get(url: str) -> bytes:

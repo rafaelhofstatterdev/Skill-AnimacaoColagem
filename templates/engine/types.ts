@@ -24,9 +24,11 @@ export interface LightVec {
   ly: number;
 }
 
+/**
+ * Palcos Z0 (lambeWall, papelGelo, chapaCarvao) são procedurais: veja stages.ts / getStage().
+ * Não há mais woodDesk nem parchmentFactory.
+ */
 export interface DocAssets {
-  woodDesk: HTMLImageElement;
-  parchmentFactory: HTMLImageElement;
   manifestoBook: HTMLImageElement;
   workerCutout: HTMLImageElement;
   brokenChains: HTMLImageElement;

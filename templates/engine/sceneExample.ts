@@ -7,12 +7,13 @@ import {
   drawArchivalClipping,
   drawCurvedRibbon,
   drawHandUnderline,
-  drawRedPin,
-  drawRedString,
+  drawTape,
+  drawGranitoLine,
   drawTornPaperCard,
-  drawWaxSeal,
+  drawSeal,
 } from "./drawUtils";
 import { applyPostProcess } from "./postFx";
+import { getStage } from "./stages";
 import {
   clamp01,
   dampedPendulumDeg,
@@ -32,7 +33,7 @@ const DEFAULT_LIGHT: LightVec = { lx: -0.35, ly: -0.85 };
  */
 function drawSeamlessBackdrop(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: CanvasImageSource,
   scaleMult = 1.06
 ): void {
   const dw = W * scaleMult;
@@ -72,18 +73,18 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   const qf = posterizeFrame(globalFrame, 30, 12);
   const cam = sampleCamera25D(globalFrame, B1_CAM);
 
-  // Z0: Bancada de madeira escura (-350)
+  // Z0: Parede de lambe-lambe (-350)
   ctx.save();
   applyLayerTransform(ctx, cam, -350, W, H);
-  drawSeamlessBackdrop(ctx, assets.woodDesk, 1.12);
+  drawSeamlessBackdrop(ctx, getStage("lambeWall", 3), 1.12);
   ctx.restore();
 
   // Z1: Esboço de relógio/engrenagem + Contador monumental 1818 -> 1836 -> 1848 ATRÁS do livreto!
   ctx.save();
   applyLayerTransform(ctx, cam, -140, W, H);
 
-  // Anel de engrenagem/bússola sutil em tinta sépia na madeira
-  ctx.strokeStyle = "rgba(231, 189, 145, 0.14)";
+  // Anel de engrenagem sutil em gelo sobre a parede
+  ctx.strokeStyle = "rgba(242, 238, 228, 0.14)";
   ctx.lineWidth = 2.0;
   ctx.beginPath();
   ctx.arc(0, -175, 220, 0, Math.PI * 2);
@@ -96,20 +97,20 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
 
   // Contador rolante sincronizado aos ticks sonoros (1.00s=F30, 1.35s=F40, 1.70s=F51)
   let yearText = "1818";
-  let yearColor = "#D8AB71";
+  let yearColor = "#D9D4C8";
   let yearScale = 1.0;
   if (qf >= 50) {
     yearText = "1848";
-    yearColor = PALETTE.crimsonBright;
+    yearColor = PALETTE.ocre;
     const popT = clamp01((qf - 50) / 8);
     yearScale = 0.88 + 0.16 * easeOutBack(popT);
   } else if (qf >= 40) {
     yearText = "1836";
-    yearColor = "#E7BD91";
+    yearColor = "#F2EEE4";
     yearScale = 0.98;
   } else if (qf >= 28) {
     yearText = "1824";
-    yearColor = "#C7A982";
+    yearColor = "#D9D4C8";
   }
 
   ctx.save();
@@ -117,13 +118,13 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   ctx.scale(yearScale, yearScale);
   applyZShadow(ctx, -140, -350, DEFAULT_LIGHT, 0.9);
   ctx.fillStyle = yearColor;
-  ctx.font = `700 176px ${FONTS.editorial}`;
+  ctx.font = `700 176px ${FONTS.manchete}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(yearText, 0, 0);
-  // Contorno sutil para separar da madeira escura
+  // Contorno carvão para separar da parede
   ctx.lineWidth = 2.2;
-  ctx.strokeStyle = "rgba(20, 10, 4, 0.72)";
+  ctx.strokeStyle = "rgba(37, 40, 42, 0.72)";
   ctx.strokeText(yearText, 0, 0);
   clearShadow(ctx);
   ctx.restore();
@@ -154,7 +155,7 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   applyLayerTransform(ctx, cam, 80, W, H);
   if (qf >= 57) {
     const ulP = clamp01((qf - 57) / 18);
-    drawHandUnderline(ctx, -165, -92, 330, ulP, PALETTE.crimsonBright);
+    drawHandUnderline(ctx, -165, -92, 330, ulP, PALETTE.granito);
   }
   if (qf >= 40) {
     const pCard1 = easeOutBack(clamp01((qf - 40) / 10));
@@ -167,16 +168,16 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
       w: 320,
       h: 64,
       rotDeg: -1.8,
-      fill: "#E5C69B",
+      fill: "#F2EEE4",
       seed: 11,
       zDepth: 85,
     });
-    ctx.fillStyle = PALETTE.inkDark;
-    ctx.font = `700 28px ${FONTS.typewriter}`;
+    ctx.fillStyle = PALETTE.carvao;
+    ctx.font = `700 28px ${FONTS.texto}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("UM LIVRETO", 0, 1);
-    drawRedPin(ctx, -135, -18, 0.85, DEFAULT_LIGHT);
+    drawTape(ctx, -135, -18, 0.85, DEFAULT_LIGHT);
     ctx.restore();
   }
   ctx.restore();
@@ -195,12 +196,12 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
       w: 445,
       h: 78,
       rotDeg: 1.4,
-      fill: "#DFBE92",
+      fill: "#F2EEE4",
       seed: 29,
       zDepth: 145,
     });
-    ctx.fillStyle = PALETTE.crimsonAccent;
-    ctx.font = `700 34px ${FONTS.editorial}`;
+    ctx.fillStyle = PALETTE.granito;
+    ctx.font = `700 34px ${FONTS.manchete}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("ABALOU O MUNDO", 0, 2);
@@ -208,14 +209,11 @@ function renderBeat1(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   }
   ctx.restore();
 
-  // Z5: Pós-processamento (spotlight suave para elevar luminância do centro da madeira)
+  // Z5: Pós-processamento (luz dura, sem vinheta)
   applyPostProcess(ctx, globalFrame, assets, {
     vxPxPerSec: cam.vxPxPerSec,
     vyPxPerSec: cam.vyPxPerSec,
-    vignetteMode: "standard",
-    vignetteStrength: 0.56,
     flashAlpha: 0,
-    warmTintAlpha: 0.12,
     spotCones: [{ xPct: 0.5, yPct: -0.08, spreadRad: 0.68, alpha: 0.26 }],
   });
 }
@@ -240,11 +238,11 @@ function renderBeat2(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   const cam = sampleCamera25D(localF, B2_CAM);
   const isTurnPhase = qf >= 56; // >= 5.17s
 
-  // Z0: Pergaminho com chaminés e engrenagens (-340) + leve suavidade óptica de profundidade (DOF)
+  // Z0: Papel gelo (-340) + leve suavidade óptica de profundidade (DOF)
   ctx.save();
   applyLayerTransform(ctx, cam, -340, W, H);
   ctx.filter = "blur(0.85px)";
-  drawSeamlessBackdrop(ctx, assets.parchmentFactory, 1.10);
+  drawSeamlessBackdrop(ctx, getStage("papelGelo", 5), 1.10);
   ctx.filter = "none";
   ctx.restore();
 
@@ -256,19 +254,19 @@ function renderBeat2(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   if (!isTurnPhase) {
     const tIn = clamp01(qf / 12);
     ctx.globalAlpha = 0.90 * tIn;
-    ctx.fillStyle = PALETTE.inkDark;
-    ctx.font = `700 116px ${FONTS.editorial}`;
+    ctx.fillStyle = PALETTE.carvao;
+    ctx.font = `700 116px ${FONTS.manchete}`;
     ctx.fillText("16 HORAS", 0, -295);
-    ctx.fillStyle = PALETTE.crimsonAccent;
-    ctx.font = `700 38px ${FONTS.typewriter}`;
+    ctx.fillStyle = PALETTE.granito;
+    ctx.font = `700 38px ${FONTS.texto}`;
     ctx.fillText("FÁBRICAS · SÉC. XIX", 0, -385);
   } else {
     const tTurn = easeOutBack(clamp01((qf - 56) / 10));
     ctx.save();
     ctx.translate(0, -310);
     ctx.scale(tTurn, tTurn);
-    ctx.fillStyle = PALETTE.crimsonAccent;
-    ctx.font = `700 94px ${FONTS.editorial}`;
+    ctx.fillStyle = PALETTE.granito;
+    ctx.font = `700 94px ${FONTS.manchete}`;
     ctx.fillText("DESPERTOU", 0, 0);
     ctx.restore();
   }
@@ -297,7 +295,7 @@ function renderBeat2(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   ctx.restore();
   ctx.restore();
 
-  // Z3: 3 Recortes de jornal + alfinetes vermelhos + fio vermelho animado conectando os 3
+  // Z3: 3 Recortes de jornal + fita crepe + golpe de granito conectando os 3
   ctx.save();
   applyLayerTransform(ctx, cam, 95, W, H);
   const clipNodes = [
@@ -306,14 +304,14 @@ function renderBeat2(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
     { x: -205, y: 110, startF: 36, rot: 5, head: "UNIÃO", sub: "GREVE GERAL", seed: 303 },
   ];
 
-  // Desenhar fios conectores entre os alfinetes (atrás/sobre os recortes)
+  // Golpes de granito entre os recortes
   if (qf >= 24) {
     const p12 = clamp01((qf - 24) / 10);
-    drawRedString(ctx, -205, -195, 205, -135, p12, 22);
+    drawGranitoLine(ctx, -205, -195, 205, -135, p12, 22);
   }
   if (qf >= 38) {
     const p23 = clamp01((qf - 38) / 10);
-    drawRedString(ctx, 205, -135, -205, 70, p23, 28);
+    drawGranitoLine(ctx, 205, -135, -205, 70, p23, 28);
   }
 
   for (const node of clipNodes) {
@@ -354,12 +352,12 @@ function renderBeat2(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
       w: 440,
       h: 74,
       rotDeg: -1.5,
-      fill: "#E5C69B",
+      fill: "#F2EEE4",
       seed: 44,
       zDepth: 150,
     });
-    ctx.fillStyle = PALETTE.inkDark;
-    ctx.font = `700 32px ${FONTS.typewriter}`;
+    ctx.fillStyle = PALETTE.carvao;
+    ctx.font = `700 32px ${FONTS.texto}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("EXIGIAM 16 HORAS/DIA", 0, 1);
@@ -388,10 +386,7 @@ function renderBeat2(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   applyPostProcess(ctx, globalFrame, assets, {
     vxPxPerSec: cam.vxPxPerSec,
     vyPxPerSec: cam.vyPxPerSec,
-    vignetteMode: "standard",
-    vignetteStrength: 0.78,
     flashAlpha,
-    warmTintAlpha: 0.14,
   });
 }
 
@@ -414,10 +409,10 @@ function renderBeat3(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   const qf = posterizeFrame(localF, 30, 12);
   const cam = sampleCamera25D(localF, B3_CAM);
 
-  // Z0: Loop de Motivo — volta para a mesma bancada de madeira de B01 (-350)
+  // Z0: Loop de Motivo — volta para a mesma parede de B01 (-350)
   ctx.save();
   applyLayerTransform(ctx, cam, -350, W, H);
-  drawSeamlessBackdrop(ctx, assets.woodDesk, 1.15);
+  drawSeamlessBackdrop(ctx, getStage("lambeWall", 3), 1.15);
   ctx.restore();
 
   // Z1: Tipografia Monumental "NADA A PERDER" atrás das correntes e bandeira
@@ -427,13 +422,13 @@ function renderBeat3(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   ctx.save();
   ctx.globalAlpha = titleP;
   applyZShadow(ctx, -130, -350, DEFAULT_LIGHT, 1.1);
-  ctx.fillStyle = PALETTE.parchmentLight;
+  ctx.fillStyle = PALETTE.gelo;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 66px ${FONTS.editorial}`;
+  ctx.font = `700 66px ${FONTS.manchete}`;
   ctx.fillText("NADA A", 0, -340);
-  ctx.fillStyle = PALETTE.goldAged;
-  ctx.font = `700 94px ${FONTS.editorial}`;
+  ctx.fillStyle = PALETTE.ocre;
+  ctx.font = `700 94px ${FONTS.manchete}`;
   ctx.fillText("PERDER", 0, -252);
   clearShadow(ctx);
   ctx.restore();
@@ -480,7 +475,7 @@ function renderBeat3(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
       const px = Math.cos(ang) * dist;
       const py = -18 + Math.sin(ang) * dist + dt * dt * 0.08;
       const sz = 4 + (i % 3) * 2.5;
-      ctx.fillStyle = i % 2 === 0 ? PALETTE.goldAged : PALETTE.crimsonBright;
+      ctx.fillStyle = i % 2 === 0 ? PALETTE.ocre : PALETTE.granito;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(ang + dt * 0.15);
@@ -496,8 +491,8 @@ function renderBeat3(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   applyLayerTransform(ctx, cam, 90, W, H);
   if (qf >= 54) {
     const pSeal = easeOutBack(clamp01((qf - 54) / 9));
-    drawRedString(ctx, -100, 320, 175, 355, clamp01((qf - 54) / 12), 18);
-    drawWaxSeal(ctx, 175, 355, 52, "1848", pSeal);
+    drawGranitoLine(ctx, -100, 320, 175, 355, clamp01((qf - 54) / 12), 18);
+    drawSeal(ctx, 175, 355, 52, "1848", pSeal);
   }
   ctx.restore();
 
@@ -515,25 +510,25 @@ function renderBeat3(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
       w: 560,
       h: 84,
       rotDeg: -1.2,
-      fill: "#E5C69B",
+      fill: "#F2EEE4",
       seed: 88,
       zDepth: 145,
     });
-    ctx.fillStyle = PALETTE.crimsonAccent;
-    ctx.font = `700 30px ${FONTS.editorial}`;
+    ctx.fillStyle = PALETTE.granito;
+    ctx.font = `700 30px ${FONTS.manchete}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("SÓ AS PRÓPRIAS CORRENTES", 0, 2);
-    drawRedPin(ctx, -252, -26, 0.9, DEFAULT_LIGHT);
-    drawRedPin(ctx, 252, -26, 0.9, DEFAULT_LIGHT);
+    drawTape(ctx, -252, -26, 0.9, DEFAULT_LIGHT);
+    drawTape(ctx, 252, -26, 0.9, DEFAULT_LIGHT);
     ctx.restore();
   }
 
   // Carimbo editorial discreto na base (lf >= 66)
   if (qf >= 66) {
     ctx.globalAlpha = clamp01((qf - 66) / 10) * 0.88;
-    ctx.fillStyle = PALETTE.parchmentMid;
-    ctx.font = `700 20px ${FONTS.typewriter}`;
+    ctx.fillStyle = PALETTE.geloSombra;
+    ctx.font = `700 20px ${FONTS.texto}`;
     ctx.textAlign = "center";
     ctx.fillText("1848 · ARQUIVO HISTÓRICO 2.5D", 0, 488);
   }
@@ -545,10 +540,7 @@ function renderBeat3(ctx: CanvasRenderingContext2D, globalFrame: number, assets:
   applyPostProcess(ctx, globalFrame, assets, {
     vxPxPerSec: cam.vxPxPerSec,
     vyPxPerSec: cam.vyPxPerSec,
-    vignetteMode: "tight_spotlight",
-    vignetteStrength: 0.72,
     flashAlpha: flashDecay,
-    warmTintAlpha: 0.12,
     spotCones: [
       { xPct: 0.36, yPct: -0.05, spreadRad: 0.48, alpha: 0.28 },
       { xPct: 0.64, yPct: -0.05, spreadRad: 0.48, alpha: 0.26 },
@@ -563,7 +555,7 @@ export function renderDoc25DFrame(
 ): void {
   const f = Math.max(0, Math.min(299, Math.round(frameIndex)));
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#0C0803";
+  ctx.fillStyle = "#25282A";
   ctx.fillRect(0, 0, W, H);
 
   if (f <= 99) {

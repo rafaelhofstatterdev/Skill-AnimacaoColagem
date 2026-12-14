@@ -2,9 +2,9 @@
 """
 Transcreve narração humana com timestamps por palavra (mlx_whisper / faster-whisper),
 gera blocos karaokê estritamente de 1 linha (`subtitlesData.ts`) e mixa:
-- voz humana limpa (~ -16.8 dBFS com micro-dip pré-corte de 50ms)
+- voz humana limpa (~ -16.8 dBFS com corte de silêncio inicial e ajuste opcional de velocidade)
 - trilha atmosférica contínua em Ré menor com sidechain ducking
-- SFX / foley sincronizados aos beat_starts e flashes (`G7 sync >= 78%`).
+- SFX / foley sincronizados aos beat_starts (`--calm-sfx` padrão desde 2026-12-14, ou `--energetic-sfx`).
 """
 
 from __future__ import annotations
@@ -41,12 +41,17 @@ def parse_csv_floats(raw: str) -> list[float]:
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Transcreve voz humana (1-linha karaokê) e mixa trilha + SFX 2.5D.")
     p.add_argument("--audio", type=Path, required=True, help="Arquivo de áudio/vídeo com a narração humana")
-    p.add_argument("--beat-starts", required=True, help="Lista CSV de tempos (s) de início dos beats (ex: 0,4.3,8.2,...)")
+    p.add_argument("--beat-starts", required=True, help="Lista CSV de tempos (s) de início dos beats (ex: 0,4.5,9.4,...)")
     p.add_argument("--out-wav", type=Path, required=True, help="WAV 48kHz stereo final mixado")
     p.add_argument("--out-ts", type=Path, required=True, help="Arquivo TypeScript de saída com KARAOKE_LINES")
-    p.add_argument("--out-json", type=Path, default=None, help="JSON opcional com words + lines")
-    p.add_argument("--flashes", default="", help="Lista CSV opcional de tempos (s) de white flash")
+    p.add_argument("--out-json", type=Path, default=None, help="JSON opcional com words + lines (também lido com --skip-stt)")
+    p.add_argument("--flashes", default="", help="Lista CSV opcional de tempos (s) de flash")
     p.add_argument("--duration", type=float, default=None, help="Duração alvo em segundos (padrão: arredondado para 12fps acima do áudio)")
+    p.add_argument("--trim-start", type=float, default=0.0, help="Segundos iniciais de silêncio a cortar da gravação (padrão: 0.0)")
+    p.add_argument("--speed", type=float, default=1.0, help="Fator de velocidade atempo na voz e timestamps (ex: 1.13 para <= 89s)")
+    p.add_argument("--calm-sfx", dest="calm_sfx", action="store_true", default=True, help="SFX suaves sem whips altos (padrão 2026-12-14)")
+    p.add_argument("--energetic-sfx", dest="calm_sfx", action="store_false", help="SFX legados com whip + micro-dip forte")
+    p.add_argument("--skip-stt", action="store_true", help="Pula Whisper e reutiliza words de --out-json já auditado")
     p.add_argument("--fps", type=int, default=30, help="FPS do master de vídeo (padrão: 30)")
     p.add_argument("--sr", type=int, default=48000, help="Sample rate (padrão: 48000)")
     p.add_argument("--language", default="pt", help="Idioma do Whisper (padrão: pt)")
@@ -74,49 +79,65 @@ def bandpass_noise(noise: np.ndarray, low_hz: float, high_hz: float, sr: int) ->
     return np.fft.irfft(spec * mask, n=len(noise))
 
 
-def transcribe_words(audio_path: Path, language: str, repo: str) -> list[dict]:
+def transcribe_words(audio_path: Path, language: str, repo: str, trim_start: float = 0.0, speed: float = 1.0) -> list[dict]:
     words: list[dict] = []
-    try:
-        import mlx_whisper  # type: ignore
+    with tempfile.TemporaryDirectory() as tmp:
+        stt_src = audio_path
+        if trim_start > 0.0:
+            stt_wav = Path(tmp) / "stt_trimmed.wav"
+            subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-ss", f"{trim_start:.6f}", "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(stt_wav)],
+                check=True,
+            )
+            stt_src = stt_wav
 
-        print(f"[stt] Transcrevendo via mlx_whisper ({repo})...")
-        res = mlx_whisper.transcribe(
-            str(audio_path),
-            path_or_hf_repo=repo,
-            language=language,
-            word_timestamps=True,
-        )
-        for seg in res.get("segments", []):
-            for w in seg.get("words", []):
-                txt = (w.get("word") or "").strip()
-                if txt:
-                    st = float(w["start"])
-                    en = max(st + 0.06, float(w["end"]))
-                    words.append({"text": txt, "start": round(st, 3), "end": round(en, 3)})
-    except ImportError:
-        from faster_whisper import WhisperModel  # type: ignore
+        try:
+            import mlx_whisper  # type: ignore
 
-        fw_model = repo.split("/")[-1].replace("faster-whisper-", "").replace("whisper-", "")
-        print(f"[stt] mlx_whisper ausente; transcrevendo via faster_whisper ({fw_model})...")
-        model = WhisperModel(fw_model, compute_type="int8")
-        # PCM via ffmpeg: evita incompatibilidades do PyAV (ex.: Windows) ao abrir o arquivo
-        _pcm = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(audio_path), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
-                                            stdout=subprocess.PIPE, check=True).stdout, np.int16).astype(np.float32) / 32768.0
-        segments, _ = model.transcribe(_pcm, language=language, word_timestamps=True)
-        for seg in segments:
-            for w in (seg.words or []):
-                txt = (w.word or "").strip()
-                if txt:
-                    st = float(w.start)
-                    en = max(st + 0.06, float(w.end))
-                    words.append({"text": txt, "start": round(st, 3), "end": round(en, 3)})
+            print(f"[stt] Transcrevendo via mlx_whisper ({repo})...")
+            res = mlx_whisper.transcribe(
+                str(stt_src),
+                path_or_hf_repo=repo,
+                language=language,
+                word_timestamps=True,
+            )
+            for seg in res.get("segments", []):
+                for w in seg.get("words", []):
+                    txt = (w.get("word") or "").strip()
+                    if txt:
+                        st = max(0.02, float(w["start"]) / speed)
+                        en = max(st + 0.04, float(w["end"]) / speed)
+                        words.append({"text": txt, "start": round(st, 3), "end": round(en, 3)})
+        except ImportError:
+            from faster_whisper import WhisperModel  # type: ignore
+
+            fw_model = repo.split("/")[-1].replace("faster-whisper-", "").replace("whisper-", "")
+            print(f"[stt] mlx_whisper ausente; transcrevendo via faster_whisper ({fw_model})...")
+            model = WhisperModel(fw_model, compute_type="int8")
+            # PCM via ffmpeg: evita incompatibilidades do PyAV (ex.: Windows) ao abrir o arquivo
+            _pcm = np.frombuffer(
+                subprocess.run(
+                    ["ffmpeg", "-v", "error", "-i", str(stt_src), "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
+                    stdout=subprocess.PIPE,
+                    check=True,
+                ).stdout,
+                np.int16,
+            ).astype(np.float32) / 32768.0
+            segments, _ = model.transcribe(_pcm, language=language, word_timestamps=True)
+            for seg in segments:
+                for w in (seg.words or []):
+                    txt = (w.word or "").strip()
+                    if txt:
+                        st = max(0.02, float(w.start) / speed)
+                        en = max(st + 0.04, float(w.end) / speed)
+                        words.append({"text": txt, "start": round(st, 3), "end": round(en, 3)})
 
     for i in range(1, len(words)):
         if words[i]["start"] < words[i - 1]["end"]:
             mid = round(0.5 * (words[i]["start"] + words[i - 1]["end"]), 3)
             words[i - 1]["end"] = max(round(words[i - 1]["start"] + 0.04, 3), mid)
             words[i]["start"] = mid
-            words[i]["end"] = max(round(words[i]["start"] + 0.06, 3), words[i]["end"])
+            words[i]["end"] = max(round(words[i]["start"] + 0.04, 3), words[i]["end"])
     return words
 
 
@@ -172,27 +193,36 @@ def mix_audio(
     sr: int,
     beat_starts: list[float],
     flashes: list[float],
+    trim_start: float = 0.0,
+    speed: float = 1.0,
+    calm_sfx: bool = True,
 ) -> None:
     n_samples = int(round(sr * dur_sec))
     t = np.linspace(0.0, dur_sec, n_samples, endpoint=False)
 
+    af_parts = []
+    if abs(speed - 1.0) > 1e-3:
+        af_parts.append(f"atempo={speed:.4f}")
+    af_parts.extend([
+        "highpass=f=80",
+        "equalizer=f=2400:t=q:w=1.2:g=2.5",
+        "acompressor=threshold=-20dB:ratio=3:attack=8:release=100:makeup=5dB",
+        "afade=t=in:st=0:d=0.04",
+        f"apad=whole_dur={dur_sec:.6f}",
+    ])
+
     with tempfile.TemporaryDirectory() as tmp:
         voice_wav = Path(tmp) / "voice_clean.wav"
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-v", "error",
-                "-i", str(src_audio),
-                "-ac", "2", "-ar", str(sr),
-                "-af", (
-                    "highpass=f=80,"
-                    "equalizer=f=2400:t=q:w=1.2:g=2.5,"
-                    "acompressor=threshold=-20dB:ratio=3:attack=8:release=100:makeup=5dB,"
-                    f"apad=whole_dur={dur_sec:.6f}"
-                ),
-                str(voice_wav),
-            ],
-            check=True,
-        )
+        cmd = ["ffmpeg", "-y", "-v", "error"]
+        if trim_start > 0.0:
+            cmd.extend(["-ss", f"{trim_start:.6f}"])
+        cmd.extend([
+            "-i", str(src_audio),
+            "-ac", "2", "-ar", str(sr),
+            "-af", ",".join(af_parts),
+            str(voice_wav),
+        ])
+        subprocess.run(cmd, check=True)
         with wave.open(str(voice_wav), "rb") as wf:
             raw = wf.readframes(wf.getnframes())
 
@@ -214,17 +244,18 @@ def mix_audio(
     voice_rms = np.sqrt(voice_sq + 1e-12)
     duck = 1.0 - 0.68 * np.clip(voice_rms / 0.10, 0.0, 1.0)
 
-    # Micro-dip de 50ms antes dos cortes garante salto >= 3.5 dB no G7 sobre fala contínua
-    pre_cut_att = np.ones(n_samples, dtype=np.float64)
-    for b_t in beat_starts:
-        if b_t <= 0.15:
-            continue
-        dip_t = b_t - 0.07
-        pre_cut_att *= 1.0 - 0.55 * np.exp(-((t - dip_t) / 0.028) ** 2)
-    voice_l *= pre_cut_att
-    voice_r *= pre_cut_att
+    if not calm_sfx:
+        # Micro-dip de 50ms antes dos cortes no modo energético
+        pre_cut_att = np.ones(n_samples, dtype=np.float64)
+        for b_t in beat_starts:
+            if b_t <= 0.15:
+                continue
+            dip_t = b_t - 0.07
+            pre_cut_att *= 1.0 - 0.55 * np.exp(-((t - dip_t) / 0.028) ** 2)
+        voice_l *= pre_cut_att
+        voice_r *= pre_cut_att
 
-    vib = 1.0 + 0.0022 * np.sin(2 * np.pi * 4.0 * t)
+    vib = 1.0 + 0.0020 * np.sin(2 * np.pi * 3.8 * t)
     strings_l = (
         0.20 * np.sin(2 * np.pi * 73.42 * t)
         + 0.14 * np.sin(2 * np.pi * 110.0 * vib * t)
@@ -237,30 +268,33 @@ def mix_audio(
         + 0.10 * np.sin(2 * np.pi * 174.61 * t)
         + 0.05 * np.sin(2 * np.pi * 220.0 * t)
     )
-    for f_t in flashes:
-        swell = np.clip((t - f_t) / 0.45, 0.0, 1.0)
-        strings_l += 0.06 * swell * np.sin(2 * np.pi * 220.0 * t)
-        strings_r += 0.06 * swell * np.sin(2 * np.pi * 293.66 * t)
+    if not calm_sfx:
+        for f_t in flashes:
+            swell = np.clip((t - f_t) / 0.45, 0.0, 1.0)
+            strings_l += 0.06 * swell * np.sin(2 * np.pi * 220.0 * t)
+            strings_r += 0.06 * swell * np.sin(2 * np.pi * 293.66 * t)
 
-    music_env = np.clip(t / 0.20, 0.0, 1.0) * np.clip((dur_sec - t) / 0.35, 0.0, 1.0)
-    for b_t in beat_starts:
-        if b_t <= 0.15:
-            continue
-        dip_t = b_t - 0.075
-        music_env *= 1.0 - 0.72 * np.exp(-((t - dip_t) / 0.032) ** 2)
+    music_env = np.clip(t / 0.10, 0.0, 1.0) * np.clip((dur_sec - t) / 0.18, 0.0, 1.0)
+    if not calm_sfx:
+        for b_t in beat_starts:
+            if b_t <= 0.15:
+                continue
+            dip_t = b_t - 0.075
+            music_env *= 1.0 - 0.72 * np.exp(-((t - dip_t) / 0.032) ** 2)
 
-    music_l = strings_l * music_env * duck * 0.32
-    music_r = strings_r * music_env * duck * 0.32
+    music_l = strings_l * music_env * duck * (0.34 if calm_sfx else 0.32)
+    music_r = strings_r * music_env * duck * (0.34 if calm_sfx else 0.32)
 
-    for pulse_t in np.arange(0.5, dur_sec - 0.3, 0.5):
-        p_env = envelope_ar(t, float(pulse_t), 0.004, 0.09)
-        thump = np.sin(2 * np.pi * 62.0 * t) * p_env * 0.08 * duck
-        music_l += thump
-        music_r += thump
+    if not calm_sfx:
+        for pulse_t in np.arange(0.5, dur_sec - 0.3, 0.5):
+            p_env = envelope_ar(t, float(pulse_t), 0.004, 0.09)
+            thump = np.sin(2 * np.pi * 62.0 * t) * p_env * 0.08 * duck
+            music_l += thump
+            music_r += thump
 
     rng = np.random.default_rng(1942)
     noise = rng.normal(0.0, 1.0, n_samples)
-    mid_noise = bandpass_noise(noise, 400.0, 2600.0, sr)
+    mid_noise = bandpass_noise(noise, 500.0, 2200.0, sr)
     high_noise = bandpass_noise(noise, 2800.0, 7500.0, sr)
     low_noise = bandpass_noise(noise, 60.0, 320.0, sr)
 
@@ -269,6 +303,18 @@ def mix_audio(
     flash_set = {round(f, 2) for f in flashes}
 
     for idx, b_t in enumerate(beat_starts):
+        if calm_sfx:
+            if b_t < 0.05:
+                continue
+            p_env = np.exp(-((t - b_t) / 0.04) ** 2)
+            paper_sig = mid_noise * p_env * 0.24
+            t_env = envelope_ar(t, b_t + 0.01, 0.003, 0.14)
+            dt = np.maximum(0.0, t - (b_t + 0.01))
+            thud_sig = (np.sin(2 * np.pi * (110.0 * np.exp(-7.0 * dt) + 38.0) * dt) * 0.7 + low_noise * 0.25) * t_env * 0.38
+            sfx_l += paper_sig + thud_sig
+            sfx_r += paper_sig + thud_sig
+            continue
+
         if b_t < 0.05:
             env = envelope_ar(t, 0.08, 0.001, 0.16)
             dt = np.maximum(0.0, t - 0.08)
@@ -296,7 +342,7 @@ def mix_audio(
             sfx_r += f_pop
 
     stereo = np.stack([voice_l + music_l + sfx_l, voice_r + music_r + sfx_r], axis=1)
-    stereo = np.tanh(stereo * 1.05) * 0.92
+    stereo = np.tanh(stereo * 1.02) * 0.92
     pcm16 = np.clip(stereo * 32767.0, -32768, 32767).astype(np.int16)
 
     out_wav.parent.mkdir(parents=True, exist_ok=True)
@@ -306,7 +352,7 @@ def mix_audio(
         wf.setframerate(sr)
         wf.writeframes(pcm16.tobytes())
     rms_final = float(20.0 * np.log10(np.sqrt(np.mean(stereo ** 2) + 1e-12)))
-    print(f"[audio] Mix salvo em {out_wav} (mean={rms_final:.2f} dBFS, dur={dur_sec:.3f}s)")
+    print(f"[audio] Mix salvo em {out_wav} (mean={rms_final:.2f} dBFS, dur={dur_sec:.3f}s, calm_sfx={calm_sfx})")
 
 
 def main() -> int:
@@ -314,30 +360,47 @@ def main() -> int:
     if not args.audio.exists():
         raise FileNotFoundError(f"Áudio de entrada não encontrado: {args.audio}")
 
-    src_dur = probe_duration_sec(args.audio)
+    src_dur = max(0.1, (probe_duration_sec(args.audio) - args.trim_start) / args.speed)
     if args.duration is not None:
         dur_sec = float(args.duration)
     else:
-        # Alinha ao passo exato do frame 30fps arredondado para cima
         total_frames = int(math.ceil(src_dur * args.fps))
         dur_sec = total_frames / float(args.fps)
 
     beat_starts = parse_csv_floats(args.beat_starts)
     flashes = parse_csv_floats(args.flashes)
 
-    words = transcribe_words(args.audio, args.language, args.whisper_repo)
+    if args.skip_stt and args.out_json is not None and args.out_json.exists():
+        loaded = json.loads(args.out_json.read_text(encoding="utf-8"))
+        words = loaded.get("words", [])
+        if words and "w" in words[0]:
+            words = [{"text": x["w"], "start": x["s"], "end": x["e"]} for x in words if x.get("w")]
+        print(f"[stt] --skip-stt: reutilizadas {len(words)} palavras de {args.out_json}")
+    else:
+        words = transcribe_words(args.audio, args.language, args.whisper_repo, trim_start=args.trim_start, speed=args.speed)
+
     lines = build_single_line_chunks(words, args.max_chars, args.max_words)
     write_subtitles_ts(lines, args.out_ts)
     print(f"[stt] {len(words)} palavras -> {len(lines)} linhas karaokê (máx 1 linha) salvas em {args.out_ts}")
 
-    if args.out_json is not None:
+    if args.out_json is not None and not args.skip_stt:
         args.out_json.parent.mkdir(parents=True, exist_ok=True)
         args.out_json.write_text(
             json.dumps({"duration_sec": round(dur_sec, 6), "words": words, "lines": lines}, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
 
-    mix_audio(args.audio, args.out_wav, dur_sec, args.sr, beat_starts, flashes)
+    mix_audio(
+        args.audio,
+        args.out_wav,
+        dur_sec,
+        args.sr,
+        beat_starts,
+        flashes,
+        trim_start=args.trim_start,
+        speed=args.speed,
+        calm_sfx=args.calm_sfx,
+    )
     return 0
 
 

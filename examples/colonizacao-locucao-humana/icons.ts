@@ -3,8 +3,8 @@
 import { applyZShadow, clearShadow, FONTS } from "./drawUtils";
 import { pseudoNoise1D } from "./timing";
 
-const INK = "#24160b";
-const PAPER_EDGE = "#F1E5CB";
+const INK = "#25282A";
+const PAPER_EDGE = "#F2EEE4";
 const L = { lx: -0.35, ly: -0.85 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -32,7 +32,7 @@ function cut(ctx: Ctx, path: () => void, fill: string | CanvasGradient, edge = 1
   ctx.restore();
 }
 
-function hatch(ctx: Ctx, path: () => void, color = "rgba(36,22,11,0.22)", gap = 9): void {
+function hatch(ctx: Ctx, path: () => void, color = "rgba(37, 40, 42,0.22)", gap = 9): void {
   ctx.save();
   path();
   ctx.clip();
@@ -68,13 +68,13 @@ const BR_PTS = BR.map(([lon, lat]) => [(lon + 54) * 7.6, -(lat + 14.5) * 7.6]);
 function brazil(ctx: Ctx): void {
   const p = () => poly(ctx, BR_PTS);
   const g = ctx.createLinearGradient(-150, -150, 150, 150);
-  g.addColorStop(0, "#7F8F4E");
-  g.addColorStop(1, "#4F6234");
+  g.addColorStop(0, "#8E9396");
+  g.addColorStop(1, "#8E9396");
   cut(ctx, p, g, 14);
-  hatch(ctx, p, "rgba(30,40,15,0.25)", 11);
+  hatch(ctx, p, "rgba(37, 40, 42,0.25)", 11);
   // rios a tinta
   ctx.save();
-  ctx.strokeStyle = "rgba(40,70,90,0.7)";
+  ctx.strokeStyle = "rgba(51, 55, 58,0.7)";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(-140, -70);
@@ -86,11 +86,11 @@ function brazil(ctx: Ctx): void {
 }
 
 function magnifier(ctx: Ctx): void {
-  cut(ctx, () => { ctx.beginPath(); ctx.roundRect(40, 60, 46, 170, 14); }, "#6B3A1E");
-  cut(ctx, () => { ctx.beginPath(); ctx.arc(0, -40, 110, 0, Math.PI * 2); }, "#B8862F", 12);
+  cut(ctx, () => { ctx.beginPath(); ctx.roundRect(40, 60, 46, 170, 14); }, "#A94732");
+  cut(ctx, () => { ctx.beginPath(); ctx.arc(0, -40, 110, 0, Math.PI * 2); }, "#D99A00", 12);
   const g = ctx.createRadialGradient(-30, -70, 10, 0, -40, 95);
-  g.addColorStop(0, "rgba(255,250,235,0.85)");
-  g.addColorStop(1, "rgba(170,200,205,0.55)");
+  g.addColorStop(0, "rgba(242, 238, 228,0.85)");
+  g.addColorStop(1, "rgba(242, 238, 228,0.55)");
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(0, -40, 92, 0, Math.PI * 2);
@@ -101,15 +101,15 @@ function magnifier(ctx: Ctx): void {
 }
 
 function tophat(ctx: Ctx): void {
-  cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 90, 170, 38, 0, 0, Math.PI * 2); }, "#2B1D14");
-  cut(ctx, () => { poly(ctx, [[-100, 90], [-115, -130], [115, -130], [100, 90]]); }, "#33241A");
-  ctx.fillStyle = "#962420";
+  cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 90, 170, 38, 0, 0, Math.PI * 2); }, "#25282A");
+  cut(ctx, () => { poly(ctx, [[-100, 90], [-115, -130], [115, -130], [100, 90]]); }, "#25282A");
+  ctx.fillStyle = "#A94732";
   ctx.fillRect(-104, 30, 208, 34);
   ctx.strokeStyle = INK;
   ctx.strokeRect(-104, 30, 208, 34);
 }
 
-function sack(ctx: Ctx, fill: string, label: string, labelColor = "#962420"): void {
+function sack(ctx: Ctx, fill: string, label: string, labelColor = "#A94732"): void {
   const p = () => {
     ctx.beginPath();
     ctx.moveTo(-60, -120);
@@ -120,7 +120,7 @@ function sack(ctx: Ctx, fill: string, label: string, labelColor = "#962420"): vo
     ctx.closePath();
   };
   cut(ctx, p, fill);
-  hatch(ctx, p, "rgba(60,35,15,0.18)", 7);
+  hatch(ctx, p, "rgba(37, 40, 42,0.18)", 7);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 6;
   ctx.beginPath();
@@ -128,23 +128,23 @@ function sack(ctx: Ctx, fill: string, label: string, labelColor = "#962420"): vo
   ctx.quadraticCurveTo(0, -70, 48, -82);
   ctx.stroke();
   ctx.fillStyle = labelColor;
-  ctx.font = `700 34px ${FONTS.typewriter}`;
+  ctx.font = `700 34px ${FONTS.texto}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label, 0, 40);
 }
 
 function coinsack(ctx: Ctx): void {
-  sack(ctx, "#C9A66B", "R$", "#5A3A12");
+  sack(ctx, "#D9D4C8", "R$", "#33373A");
 }
 
 function goldbars(ctx: Ctx): void {
   const bar = (x: number, y: number) => {
     const p = () => poly(ctx, [[x - 90, y + 40], [x - 65, y - 30], [x + 65, y - 30], [x + 90, y + 40]]);
     const g = ctx.createLinearGradient(x - 90, y - 30, x + 90, y + 40);
-    g.addColorStop(0, "#F3D27A");
-    g.addColorStop(0.5, "#D2A23C");
-    g.addColorStop(1, "#9C6E1C");
+    g.addColorStop(0, "#D9D4C8");
+    g.addColorStop(0.5, "#D99A00");
+    g.addColorStop(1, "#D99A00");
     cut(ctx, p, g, 10);
   };
   bar(-95, 80);
@@ -162,7 +162,7 @@ function caravel(ctx: Ctx): void {
     ctx.quadraticCurveTo(140, 110, 0, 110);
     ctx.quadraticCurveTo(-130, 110, -170, 30);
     ctx.closePath();
-  }, "#6A3F22");
+  }, "#33373A");
   ctx.strokeStyle = INK;
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -182,8 +182,8 @@ function caravel(ctx: Ctx): void {
       ctx.quadraticCurveTo(cx - w / 2 + 16, top + h / 2, cx - w / 2, top);
       ctx.closePath();
     };
-    cut(ctx, p, "#EADBBE", 8);
-    ctx.fillStyle = "#962420";
+    cut(ctx, p, "#F2EEE4", 8);
+    ctx.fillStyle = "#A94732";
     const s = w * 0.16;
     ctx.fillRect(cx - s / 2, top + h * 0.2, s, h * 0.6);
     ctx.fillRect(cx - s * 1.6, top + h / 2 - s / 2, s * 3.2, s);
@@ -193,7 +193,7 @@ function caravel(ctx: Ctx): void {
 }
 
 function tree(ctx: Ctx): void {
-  cut(ctx, () => poly(ctx, [[-22, 150], [-14, 20], [14, 20], [22, 150]]), "#5B3A1E");
+  cut(ctx, () => poly(ctx, [[-22, 150], [-14, 20], [14, 20], [22, 150]]), "#33373A");
   cut(ctx, () => {
     ctx.beginPath();
     for (let i = 0; i <= 14; i++) {
@@ -204,12 +204,12 @@ function tree(ctx: Ctx): void {
       i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     }
     ctx.closePath();
-  }, "#556B2F");
+  }, "#8E9396");
 }
 
 function people(ctx: Ctx): void {
   const person = (x: number, y: number, s: number, c: string) => {
-    cut(ctx, () => { ctx.beginPath(); ctx.arc(x, y - 70 * s, 30 * s, 0, Math.PI * 2); }, "#C99A6B", 8);
+    cut(ctx, () => { ctx.beginPath(); ctx.arc(x, y - 70 * s, 30 * s, 0, Math.PI * 2); }, "#D9D4C8", 8);
     cut(ctx, () => {
       ctx.beginPath();
       ctx.moveTo(x - 55 * s, y + 70 * s);
@@ -218,14 +218,14 @@ function people(ctx: Ctx): void {
       ctx.closePath();
     }, c, 8);
   };
-  person(-110, 20, 0.9, "#7A4A2A");
-  person(110, 20, 0.9, "#4F5E3A");
-  person(0, 40, 1.1, "#962420");
+  person(-110, 20, 0.9, "#8E9396");
+  person(110, 20, 0.9, "#8E9396");
+  person(0, 40, 1.1, "#A94732");
 }
 
 function bars(ctx: Ctx): void {
-  cut(ctx, () => { ctx.beginPath(); ctx.rect(-170, -150, 340, 290); }, "#E6D2AE", 10);
-  const cols = ["#962420", "#556B2F", "#B8862F", "#3F5A6E", "#7A4A2A"];
+  cut(ctx, () => { ctx.beginPath(); ctx.rect(-170, -150, 340, 290); }, "#F2EEE4", 10);
+  const cols = ["#A94732", "#8E9396", "#D99A00", "#8E9396", "#8E9396"];
   const hs = [90, 150, 120, 200, 170];
   hs.forEach((h, i) => {
     ctx.fillStyle = cols[i];
@@ -242,10 +242,10 @@ function bars(ctx: Ctx): void {
 
 function city(ctx: Ctx): void {
   const blds = [[-170, 60, 70], [-110, 150, 60], [-45, 100, 55], [15, 190, 65], [85, 120, 55], [145, 80, 45]];
-  const fills = ["#8A6B4E", "#6E5033", "#9C7A55", "#5B4330", "#7F6045", "#A3865F"];
+  const fills = ["#8E9396", "#8E9396", "#8E9396", "#33373A", "#8E9396", "#8E9396"];
   blds.forEach(([x, h, w], i) => {
     cut(ctx, () => { ctx.beginPath(); ctx.rect(x, 130 - h, w, h); }, fills[i], 8);
-    ctx.fillStyle = "rgba(240,210,140,0.85)";
+    ctx.fillStyle = "rgba(242, 238, 228,0.85)";
     for (let yy = 130 - h + 14; yy < 115; yy += 22) {
       for (let xx = x + 10; xx < x + w - 12; xx += 18) ctx.fillRect(xx, yy, 8, 10);
     }
@@ -254,12 +254,12 @@ function city(ctx: Ctx): void {
 
 function scaleIcon(ctx: Ctx, t: number): void {
   const tilt = Math.min(1, t / 0.8) * 0.32;
-  cut(ctx, () => poly(ctx, [[-14, 150], [-10, -110], [10, -110], [14, 150]]), "#8C6A2E");
-  cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 155, 90, 20, 0, 0, Math.PI * 2); }, "#6E5023");
+  cut(ctx, () => poly(ctx, [[-14, 150], [-10, -110], [10, -110], [14, 150]]), "#D99A00");
+  cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 155, 90, 20, 0, 0, Math.PI * 2); }, "#8E9396");
   ctx.save();
   ctx.translate(0, -110);
   ctx.rotate(-tilt);
-  cut(ctx, () => { ctx.beginPath(); ctx.rect(-170, -8, 340, 16); }, "#B8862F", 8);
+  cut(ctx, () => { ctx.beginPath(); ctx.rect(-170, -8, 340, 16); }, "#D99A00", 8);
   for (const side of [-1, 1]) {
     const x = side * 160;
     ctx.save();
@@ -273,11 +273,11 @@ function scaleIcon(ctx: Ctx, t: number): void {
     ctx.moveTo(0, 0);
     ctx.lineTo(50, 90);
     ctx.stroke();
-    cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 95, 62, 16, 0, 0, Math.PI); ctx.closePath(); }, "#B8862F", 8);
+    cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 95, 62, 16, 0, 0, Math.PI); ctx.closePath(); }, "#D99A00", 8);
     if (side < 0) {
       // lado pesado: sacas de mercadoria
-      cut(ctx, () => { ctx.beginPath(); ctx.arc(-18, 70, 26, 0, Math.PI * 2); }, "#C9A66B", 6);
-      cut(ctx, () => { ctx.beginPath(); ctx.arc(20, 72, 24, 0, Math.PI * 2); }, "#7A4A2A", 6);
+      cut(ctx, () => { ctx.beginPath(); ctx.arc(-18, 70, 26, 0, Math.PI * 2); }, "#D9D4C8", 6);
+      cut(ctx, () => { ctx.beginPath(); ctx.arc(20, 72, 24, 0, Math.PI * 2); }, "#8E9396", 6);
     }
     ctx.restore();
   }
@@ -291,35 +291,35 @@ function quill(ctx: Ctx): void {
     ctx.bezierCurveTo(-60, 20, 40, -110, 140, -160);
     ctx.bezierCurveTo(90, -60, 0, 60, -120, 150);
     ctx.closePath();
-  }, "#EDE3CF");
+  }, "#F2EEE4");
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-120, 150);
   ctx.quadraticCurveTo(10, -20, 140, -160);
   ctx.stroke();
-  cut(ctx, () => { ctx.beginPath(); ctx.roundRect(-30, 90, 120, 70, 10); }, "#1E2430", 8);
+  cut(ctx, () => { ctx.beginPath(); ctx.roundRect(-30, 90, 120, 70, 10); }, "#25282A", 8);
 }
 
 function book(ctx: Ctx): void {
-  cut(ctx, () => { ctx.beginPath(); ctx.rect(-130, -170, 260, 340); }, "#7A2A1E", 12);
-  ctx.fillStyle = "#5A1C14";
+  cut(ctx, () => { ctx.beginPath(); ctx.rect(-130, -170, 260, 340); }, "#A94732", 12);
+  ctx.fillStyle = "#A94732";
   ctx.fillRect(-130, -170, 22, 340);
-  ctx.strokeStyle = "#D8AB71";
+  ctx.strokeStyle = "#D9D4C8";
   ctx.lineWidth = 2;
   ctx.strokeRect(-95, -140, 205, 280);
-  ctx.fillStyle = "#E8C89B";
+  ctx.fillStyle = "#F2EEE4";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 24px ${FONTS.editorial}`;
+  ctx.font = `700 24px ${FONTS.manchete}`;
   ["FORMAÇÃO", "DO BRASIL", "CONTEMPO-", "RÂNEO"].forEach((s, i) => ctx.fillText(s, 8, -70 + i * 32));
-  ctx.font = `700 20px ${FONTS.typewriter}`;
+  ctx.font = `700 20px ${FONTS.texto}`;
   ctx.fillText("CAIO PRADO JR.", 8, 90);
   ctx.fillText("1942", 8, 118);
 }
 
 function soy(ctx: Ctx): void {
-  ctx.strokeStyle = "#4E5E2A";
+  ctx.strokeStyle = "#33373A";
   ctx.lineWidth = 8;
   ctx.beginPath();
   ctx.moveTo(0, 160);
@@ -329,8 +329,8 @@ function soy(ctx: Ctx): void {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(r);
-    cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 0, 70, 24, 0, 0, Math.PI * 2); }, "#B9A253", 8);
-    ctx.fillStyle = "#8C7A33";
+    cut(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 0, 70, 24, 0, 0, Math.PI * 2); }, "#8E9396", 8);
+    ctx.fillStyle = "#D99A00";
     for (let i = -1; i <= 1; i++) {
       ctx.beginPath();
       ctx.arc(i * 38, 0, 13, 0, Math.PI * 2);
@@ -342,7 +342,7 @@ function soy(ctx: Ctx): void {
   pod(70, -30, 0.5);
   pod(-55, 30, -0.4);
   pod(60, 80, 0.6);
-  cut(ctx, () => { ctx.beginPath(); ctx.ellipse(10, -150, 50, 26, -0.3, 0, Math.PI * 2); }, "#6B7F35", 8);
+  cut(ctx, () => { ctx.beginPath(); ctx.ellipse(10, -150, 50, 26, -0.3, 0, Math.PI * 2); }, "#8E9396", 8);
 }
 
 function fertbag(ctx: Ctx): void {
@@ -354,15 +354,15 @@ function fertbag(ctx: Ctx): void {
     ctx.lineTo(-135, 150);
     ctx.closePath();
   };
-  cut(ctx, p, "#D9D2C0");
-  ctx.fillStyle = "#3F5A6E";
+  cut(ctx, p, "#F2EEE4");
+  ctx.fillStyle = "#8E9396";
   ctx.fillRect(-110, -60, 220, 110);
-  ctx.fillStyle = "#F1E5CB";
+  ctx.fillStyle = "#F2EEE4";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 46px ${FONTS.typewriter}`;
+  ctx.font = `700 46px ${FONTS.texto}`;
   ctx.fillText("NPK", 0, -15);
-  ctx.font = `700 20px ${FONTS.typewriter}`;
+  ctx.font = `700 20px ${FONTS.texto}`;
   ctx.fillText("IMPORTADO", 0, 28);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3;
@@ -380,10 +380,10 @@ function ore(ctx: Ctx): void {
     pts.push([Math.cos(a) * r, Math.sin(a) * r * 0.72]);
   }
   const g = ctx.createLinearGradient(-140, -100, 140, 100);
-  g.addColorStop(0, "#8A5A44");
-  g.addColorStop(1, "#4A2A1E");
+  g.addColorStop(0, "#A94732");
+  g.addColorStop(1, "#A94732");
   cut(ctx, () => poly(ctx, pts), g);
-  ctx.strokeStyle = "rgba(20,10,5,0.55)";
+  ctx.strokeStyle = "rgba(37, 40, 42,0.55)";
   ctx.lineWidth = 2;
   for (let i = 0; i < 5; i++) {
     ctx.beginPath();
@@ -391,7 +391,7 @@ function ore(ctx: Ctx): void {
     ctx.lineTo(pts[i * 2][0] * 0.85, pts[i * 2][1] * 0.85);
     ctx.stroke();
   }
-  ctx.fillStyle = "rgba(200,190,185,0.6)";
+  ctx.fillStyle = "rgba(242, 238, 228,0.6)";
   for (let i = 0; i < 9; i++) {
     ctx.beginPath();
     ctx.arc(pseudoNoise1D(i * 2.2) * 90, pseudoNoise1D(i * 5.7) * 60, 5, 0, Math.PI * 2);
@@ -418,20 +418,20 @@ function gear(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.rotate(t * 0.7);
   const g = ctx.createLinearGradient(-150, -150, 150, 150);
-  g.addColorStop(0, "#A58A5A");
-  g.addColorStop(1, "#5C4A2E");
+  g.addColorStop(0, "#8E9396");
+  g.addColorStop(1, "#33373A");
   cut(ctx, () => gearPath(ctx, 150, 12), g);
   ctx.restore();
 }
 
 function machine(ctx: Ctx, t: number): void {
-  cut(ctx, () => { ctx.beginPath(); ctx.roundRect(-160, -60, 320, 190, 12); }, "#3F5A6E");
-  ctx.fillStyle = "#E7BD91";
+  cut(ctx, () => { ctx.beginPath(); ctx.roundRect(-160, -60, 320, 190, 12); }, "#8E9396");
+  ctx.fillStyle = "#F2EEE4";
   ctx.fillRect(-120, -20, 100, 60);
   ctx.strokeStyle = INK;
   ctx.strokeRect(-120, -20, 100, 60);
   for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = ["#962420", "#B8862F", "#556B2F"][i];
+    ctx.fillStyle = ["#A94732", "#D99A00", "#8E9396"][i];
     ctx.beginPath();
     ctx.arc(40 + i * 40, 10, 12, 0, Math.PI * 2);
     ctx.fill();
@@ -439,23 +439,23 @@ function machine(ctx: Ctx, t: number): void {
   ctx.save();
   ctx.translate(-40, -110);
   ctx.rotate(t * 0.9);
-  cut(ctx, () => gearPath(ctx, 70, 9), "#A58A5A", 8);
+  cut(ctx, () => gearPath(ctx, 70, 9), "#8E9396", 8);
   ctx.restore();
   ctx.save();
   ctx.translate(75, -95);
   ctx.rotate(-t * 1.1);
-  cut(ctx, () => gearPath(ctx, 50, 8), "#8C7448", 8);
+  cut(ctx, () => gearPath(ctx, 50, 8), "#8E9396", 8);
   ctx.restore();
 }
 
 function factory(ctx: Ctx): void {
   cut(ctx, () => poly(ctx, [
     [-170, 140], [-170, -10], [-90, -60], [-90, -10], [-10, -60], [-10, -10], [70, -60], [70, -10], [170, -10], [170, 140],
-  ]), "#7A4A2A");
-  cut(ctx, () => { ctx.beginPath(); ctx.rect(110, -170, 36, 160); }, "#5B3A1E", 8);
-  ctx.fillStyle = "rgba(240,210,140,0.85)";
+  ]), "#8E9396");
+  cut(ctx, () => { ctx.beginPath(); ctx.rect(110, -170, 36, 160); }, "#33373A", 8);
+  ctx.fillStyle = "rgba(242, 238, 228,0.85)";
   for (let i = 0; i < 6; i++) ctx.fillRect(-150 + i * 52, 40, 30, 36);
-  ctx.fillStyle = "rgba(90,80,70,0.55)";
+  ctx.fillStyle = "rgba(142, 147, 150,0.55)";
   for (let i = 0; i < 4; i++) {
     ctx.beginPath();
     ctx.arc(130 + i * 18, -190 - i * 30, 18 + i * 6, 0, Math.PI * 2);
@@ -471,8 +471,8 @@ function chain(ctx: Ctx): void {
     ctx.translate(x, 0);
     if (vertical) ctx.rotate(Math.PI / 2);
     const g = ctx.createLinearGradient(-50, -30, 50, 30);
-    g.addColorStop(0, "#B4ADA0");
-    g.addColorStop(1, "#5E584F");
+    g.addColorStop(0, "#D9D4C8");
+    g.addColorStop(1, "#8E9396");
     cut(ctx, () => {
       ctx.beginPath();
       ctx.ellipse(0, 0, vertical ? 34 : 56, vertical ? 56 : 34, 0, 0, Math.PI * 2);
@@ -488,8 +488,8 @@ export function drawIcon(ctx: Ctx, name: string, t: number): void {
     case "magnifier": return magnifier(ctx);
     case "tophat": return tophat(ctx);
     case "coinsack": return coinsack(ctx);
-    case "sugarsack": return sack(ctx, "#E8DFC9", "AÇÚCAR");
-    case "coffeesack": return sack(ctx, "#B08A5A", "CAFÉ", "#3A2210");
+    case "sugarsack": return sack(ctx, "#F2EEE4", "AÇÚCAR");
+    case "coffeesack": return sack(ctx, "#8E9396", "CAFÉ", "#25282A");
     case "goldbars": return goldbars(ctx);
     case "caravel": return caravel(ctx);
     case "tree": return tree(ctx);

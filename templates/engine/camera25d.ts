@@ -19,13 +19,10 @@ function rawCameraAtFrame(
     if (f >= a.frameOffset && f <= b.frameOffset) {
       const span = Math.max(1, b.frameOffset - a.frameOffset);
       const u = evalEasing((f - a.frameOffset) / span, b.easing);
-      const sec = f / fps;
-      // Micro-drift sutil (~0.18 px/s observado nos segmentos calmos)
-      const driftX = Math.sin(sec * 2.0 + 0.4) * 1.1;
-      const driftY = Math.cos(sec * 1.7 + 1.1) * 0.9;
+      // Padrão calmo anti-labirintite (2026-12-14): sem micro-drift senoidal contínuo
       return {
-        x: a.x + (b.x - a.x) * u + driftX,
-        y: a.y + (b.y - a.y) * u + driftY,
+        x: a.x + (b.x - a.x) * u,
+        y: a.y + (b.y - a.y) * u,
         zoom: a.zoom + (b.zoom - a.zoom) * u,
         rotDeg: a.rotDeg + (b.rotDeg - a.rotDeg) * u,
       };

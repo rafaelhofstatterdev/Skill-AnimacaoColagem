@@ -4,10 +4,16 @@ import type { DocAssets } from "./types";
 export interface PostFxOptions {
   vxPxPerSec: number;
   vyPxPerSec: number;
-  vignetteMode: "standard" | "tight_spotlight";
-  vignetteStrength: number; // 0.45..0.85
+  /**
+   * Mundo do Centro (2026-12-12): luz dura, SEM vinheta. Padrão "none".
+   * "standard"/"tight_spotlight" ficam só para reproduzir vídeos antigos; não use em vídeo novo.
+   */
+  vignetteMode?: "none" | "standard" | "tight_spotlight";
+  vignetteStrength?: number; // só com vignetteMode legado
   flashAlpha: number;       // 0..1
+  /** Recorte de luz dura (borda viva, luz neutra gelo), para destacar o centro sem escurecer cantos. */
   spotCones?: Array<{ xPct: number; yPct: number; spreadRad: number; alpha: number }>;
+  /** Removido: o viés quente sépia-âmbar não existe mais. Ignorado se passado. */
   warmTintAlpha?: number;
 }
 
@@ -57,12 +63,13 @@ export function applyPostProcess(
       ctx.drawImage(fxBuffer, ux * maxShift * s, uy * maxShift * s);
     }
 
-    // Aberração cromática leve (deslocamento R/B) no pico do whip
+    // Eco deslocado no pico do whip. Antes era "lighter" (soma de luz), que estourava o papel gelo
+    // em branco puro; agora é sobreposição normal, que fica dentro da paleta.
     if (norm > 0.25) {
       const splitPx = 5.5 * norm;
       chCtx.clearRect(0, 0, w, h);
       chCtx.drawImage(fxBuffer, 0, 0);
-      ctx.globalCompositeOperation = "lighter";
+      ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 0.16 * norm;
       ctx.drawImage(chBuffer, ux * splitPx, uy * splitPx);
       ctx.drawImage(chBuffer, -ux * splitPx, -uy * splitPx);
@@ -89,11 +96,8 @@ export function applyPostProcess(
     for (const cone of opts.spotCones) {
       const sx = cone.xPct * w;
       const sy = cone.yPct * h;
-      const grad = ctx.createRadialGradient(sx, sy + h * 0.24, 30, sx, sy + h * 0.32, h * 0.72);
-      grad.addColorStop(0, `rgba(255, 212, 148, ${cone.alpha.toFixed(3)})`);
-      grad.addColorStop(0.55, `rgba(210, 145, 75, ${(cone.alpha * 0.35).toFixed(3)})`);
-      grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = grad;
+      // Luz dura: cone de borda viva, cor neutra (gelo), intensidade chapada
+      ctx.fillStyle = `rgba(242, 238, 228, ${(cone.alpha * 0.45).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.arc(sx, sy, h * 1.15, Math.PI / 2 - cone.spreadRad, Math.PI / 2 + cone.spreadRad);
@@ -103,28 +107,27 @@ export function applyPostProcess(
     ctx.restore();
   }
 
-  // 3. Vinheta Radial Paramétrica (garante vignette_ratio 0.45..0.72 ou 0.15..0.35 no spotlight)
+  // 3. Vinheta: desligada por padrão (mundo do Centro). Só roda no modo legado explícito.
+  const vMode = opts.vignetteMode ?? "none";
+  const vStrength = opts.vignetteStrength ?? 0;
+  if (vMode !== "none" && vStrength > 0) {
   ctx.save();
-  const rInner = opts.vignetteMode === "tight_spotlight" ? w * 0.20 : w * 0.26;
-  const rOuter = opts.vignetteMode === "tight_spotlight" ? h * 0.54 : h * 0.58;
+  const rInner = vMode === "tight_spotlight" ? w * 0.20 : w * 0.26;
+  const rOuter = vMode === "tight_spotlight" ? h * 0.54 : h * 0.58;
   const vig = ctx.createRadialGradient(w * 0.5, h * 0.46, rInner, w * 0.5, h * 0.48, rOuter);
-  vig.addColorStop(0, "rgba(12, 8, 3, 0)");
-  vig.addColorStop(0.50, `rgba(12, 8, 3, ${(opts.vignetteStrength * 0.44).toFixed(3)})`);
-  vig.addColorStop(1, `rgba(8, 5, 2, ${opts.vignetteStrength.toFixed(3)})`);
+  vig.addColorStop(0, "rgba(37, 40, 42, 0)");
+  vig.addColorStop(0.50, `rgba(37, 40, 42, ${(vStrength * 0.44).toFixed(3)})`);
+  vig.addColorStop(1, `rgba(30, 32, 34, ${vStrength.toFixed(3)})`);
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
+  }
 
-  // 4. Textura Fibrosa de Papel (multiply) + Viés Quente Sépia-Âmbar
+  // 4. Textura de papel neutra (multiply leve). Sem tinta quente: a cor vem só da paleta.
   ctx.save();
   ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 0.11;
+  ctx.globalAlpha = 0.08;
   ctx.drawImage(assets.paperFiber, 0, 0, w, h);
-
-  ctx.globalCompositeOperation = "soft-light";
-  ctx.globalAlpha = opts.warmTintAlpha ?? 0.13;
-  ctx.fillStyle = "#C88A48";
-  ctx.fillRect(0, 0, w, h);
   ctx.restore();
 
   // 5. Grão Analógico 16mm travado em 12fps (paper boil determinístico)
@@ -142,7 +145,7 @@ export function applyPostProcess(
   if (opts.flashAlpha > 0.005) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, opts.flashAlpha);
-    ctx.fillStyle = "#F4F1EA";
+    ctx.fillStyle = "#F2EEE4"; // flash em gelo
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
