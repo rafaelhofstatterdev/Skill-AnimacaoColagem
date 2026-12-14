@@ -22,8 +22,8 @@ async function boot() {
   const canvas = document.getElementById("doc-canvas") as HTMLCanvasElement;
   const ctx = canvas.getContext("2d")!;
   const A = "/doc25d/assets/";
-  const [wood, parchment, cork, paperFiber, ...grains] = await Promise.all([
-    loadImage(A + "wood_desk_bg.png"), loadImage(A + "parchment_bg.png"), loadImage(A + "cork_bg.png"),
+  // Palcos (lambeWall, papelGelo, chapaCarvao) são procedurais: getStage() em stages.ts.
+  const [paperFiber, ...grains] = await Promise.all([
     loadImage(A + "paper_fiber_overlay.png"),
     ...Array.from({ length: 12 }, (_, i) => loadImage(`${A}grain_${String(i).padStart(2, "0")}.png`)),
   ]);
@@ -34,8 +34,13 @@ async function boot() {
     const ff = new FontFace("Barlow Condensed", `url(/doc25d/fonts/${file})`, { weight: w });
     document.fonts.add(await ff.load());
   }
+  // Legenda: Barlow 600 (caixa de frase). Caneta opcional: Caveat Brush.
+  for (const [fam, w, file] of [["Barlow", "600", "Barlow-SemiBold.ttf"], ["Caveat Brush", "400", "CaveatBrush-Regular.ttf"]]) {
+    const ff = new FontFace(fam, `url(/doc25d/fonts/${file})`, { weight: w });
+    document.fonts.add(await ff.load());
+  }
   await document.fonts.ready;
-  const assets = { wood, parchment, cork, paperFiber, grains, photos: { caio, rafaelCut: rafael }, signature } as unknown as Assets;
+  const assets = { paperFiber, grains, photos: { caio, rafaelCut: rafael }, signature } as unknown as Assets;
   (window as unknown as { __layout: string[] }).__layout = layoutReport();
   window.__totalFrames = TOTAL;
   window.__fps = 30;

@@ -35,10 +35,9 @@ async function loadAllAssets(): Promise<DocAssets> {
   const grainPromises = Array.from({ length: 12 }, (_, idx) =>
     loadImage(`/doc25d/assets/grain_${String(idx).padStart(2, "0")}.png`)
   );
-  const [woodDesk, parchmentFactory, manifestoBook, workerCutout, brokenChains, paperFiber, ...grains] =
+  // Palcos Z0 não são carregados: são desenhados por getStage() em stages.ts.
+  const [manifestoBook, workerCutout, brokenChains, paperFiber, ...grains] =
     await Promise.all([
-      loadImage("/doc25d/assets/wood_desk_bg.png"),
-      loadImage("/doc25d/assets/parchment_factory_bg.png"),
       loadImage("/doc25d/assets/manifesto_book_cutout.png"),
       loadImage("/doc25d/assets/worker_cutout.png"),
       loadImage("/doc25d/assets/broken_chains_cutout.png"),
@@ -47,8 +46,6 @@ async function loadAllAssets(): Promise<DocAssets> {
     ]);
 
   return {
-    woodDesk,
-    parchmentFactory,
     manifestoBook,
     workerCutout,
     brokenChains,

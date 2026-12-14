@@ -4,6 +4,9 @@
  * Fonte dos tempos: transcrição com timestamps por palavra (scripts/transcribe_words.py).
  * Regras: no máximo 1 linha; palavra ativa no destaque (ocre por padrão); faixa própria
  * abaixo de SAFE.bottom (nenhum elemento de cena fica atrás da legenda).
+ * Padrão @urafazitos (2026-12-12): Barlow 600 em caixa de frase, texto gelo #F2EEE4,
+ * contorno carvão fino, sem caixa atrás e sem sombra borrada; palavra falada em ocre #D99A00.
+ * Carregue a Barlow 600 com FontFace antes de desenhar (a skill não instala fontes).
  */
 export interface KWord {
   w: string;
@@ -24,15 +27,15 @@ export interface KaraokeOptions {
 }
 
 export const KARAOKE_DEFAULTS: KaraokeOptions = {
-  font: `800 46px "Avenir Next Condensed", "Futura", "Helvetica Neue", sans-serif`,
+  font: `600 46px "Barlow", "Avenir Next", "Helvetica Neue", sans-serif`,
   maxWords: 5,
   maxWidth: 610,
   y: 1062,
-  highlight: "#D08A2A", // ocre
-  spoken: "#F4EBDD",
-  upcoming: "rgba(244,235,221,0.72)",
-  stroke: "#140C05",
-  uppercase: true,
+  highlight: "#D99A00", // ocre
+  spoken: "#F2EEE4", // gelo
+  upcoming: "rgba(242,238,228,0.72)",
+  stroke: "rgba(37,40,42,0.92)", // carvão
+  uppercase: false, // caixa de frase
 };
 
 interface Group {
@@ -113,13 +116,10 @@ export class KaraokeSubs {
         const s = 1 + 0.1 * (1 - Math.max(0, Math.min(1, since / 0.18)));
         ctx.scale(s, s);
       }
-      ctx.shadowColor = "rgba(0,0,0,0.55)";
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 3;
-      ctx.lineWidth = 8;
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 7; // contorno carvão: segura a leitura também sobre o papel gelo
       ctx.strokeStyle = o.stroke;
       ctx.strokeText(w, 0, 0);
-      ctx.shadowColor = "transparent";
       ctx.fillStyle = isActive ? o.highlight : k < active ? o.spoken : o.upcoming;
       ctx.fillText(w, 0, 0);
       ctx.restore();

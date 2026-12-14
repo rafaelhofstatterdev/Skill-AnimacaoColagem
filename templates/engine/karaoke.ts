@@ -44,7 +44,8 @@ function findActiveLine(timeSec: number, lines: KaraokeLine[]): KaraokeLine | nu
 
 /**
  * Legenda karaokê limpa estritamente em 1 linha única (sem caixa escura e sem sombra colorida):
- * texto branco (#FFFFFF) com destaque da palavra ativa em Ocre (#D99A00),
+ * texto gelo (#F2EEE4) em Barlow 600, caixa de frase, com destaque da palavra ativa em Ocre (#D99A00)
+ * (decisão de Rafael, 2026-12-12),
  * contorno escuro fino e sombra suave. Chame APÓS applyPostProcess sobre tempo quantizado 12fps.
  */
 export function drawKaraokeSubtitle(
@@ -60,24 +61,24 @@ export function drawKaraokeSubtitle(
     canvasW = 720,
     y = 1045,
     maxWidth = 620,
-    fontFamily = '"Barlow Condensed", "Arial Narrow", sans-serif',
+    fontFamily = '"Barlow", system-ui, sans-serif',
     baseFontSize = 44,
     minFontSize = 28,
     baseWordGap = 12,
     highlightColor = "#D99A00",
-    baseColor = "#FFFFFF",
-    strokeColor = "rgba(12, 9, 5, 0.90)",
+    baseColor = "#F2EEE4",
+    strokeColor = "rgba(37, 40, 42, 0.92)",
     lineWidth = 3.6,
     shadowBlur = 9,
   } = opts;
 
   const wordsUpper = line.words.map((w) => ({
     ...w,
-    label: w.text.toUpperCase(),
+    label: w.text,
   }));
 
   ctx.save();
-  ctx.font = `800 ${baseFontSize}px ${fontFamily}`;
+  ctx.font = `600 ${baseFontSize}px ${fontFamily}`;
   const baseWidths = wordsUpper.map((w) => ctx.measureText(w.label).width);
   const rawTotalW =
     baseWidths.reduce((acc, v) => acc + v, 0) +
@@ -87,7 +88,7 @@ export function drawKaraokeSubtitle(
   const fontSize = Math.max(minFontSize, Math.floor(baseFontSize * scaleFit));
   const wordGap = Math.max(7, Math.round(baseWordGap * scaleFit));
 
-  ctx.font = `800 ${fontSize}px ${fontFamily}`;
+  ctx.font = `600 ${fontSize}px ${fontFamily}`;
   const widths = wordsUpper.map((w) => ctx.measureText(w.label).width);
   const totalTextW =
     widths.reduce((acc, v) => acc + v, 0) +

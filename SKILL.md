@@ -2,14 +2,15 @@
 name: animacao-colagem
 description: >-
   Use this skill whenever the user asks to create, reproduce, or animate a vertical
-  video, reel, short, or motion graphics piece in the retro 2.5D documentary / analog
-  collage style (paper cutouts, wood/parchment desks, red pushpins and string,
+  video, reel, short, or motion graphics piece in the 2.5D documentary / analog
+  collage style for @urafazitos (paper cutouts on lambe-lambe walls, gelo paper and
+  charcoal plates, masking tape and granite strokes, B&W halftone photos, hard light,
   Z-interleaved typography behind cutouts, 12fps-on-30fps stop-motion cadence,
-  whip-pans with directional blur, or EarnEdits/Vox/Johnny Harris editorial motion).
+  calm anti-vertigo camera with gentle pan/zoom and no aggressive whip-pans or flashes).
   Covers scriptwriting, Wikimedia/editorial real images, asset generation/matting,
   portrait P&B cutout integration, TypeScript Canvas 2.5D engine with safe-frame
-  guards, human-voice transcription/mixing + 1-line floating white/ocre karaoke
-  subtitles, CTA-first frameless endcards, Playwright + FFmpeg rendering, and
+  guards, human-voice transcription/mixing + 1-line floating gelo/ocre karaoke
+  subtitles (Barlow 600, sentence case), CTA-first frameless endcards, Playwright + FFmpeg rendering, and
   automated quality gates (G1-G7).
 ---
 
@@ -17,103 +18,74 @@ description: >-
 
 Skill completa e auditável para produzir vídeos verticais (`9:16`) no estilo **Documentário Retrô 2.5D / Colagem Analógica** usando a stack determinística **TypeScript + Vite + HTML5 Canvas 2.5D + Playwright + FFmpeg + Python**.
 
+> **Direção visual e ritmo do @urafazitos (decisões de Rafael em 2026-12-12 e 2026-12-14) — prevalecem sobre referências antigas.**
+> - **Mundo do Centro (2026-12-12):** cenário em parede de lambe-lambe (`lambeWall`), papel gelo `#F2EEE4` (`papelGelo`) e chapa carvão `#25282A` (`chapaCarvao`), procedurais em [stages.ts](./templates/engine/stages.ts). Fotos sempre em P&B de alto contraste com retícula ([stylize_photo.py](./scripts/stylize_photo.py)). Fixação com fita crepe (`drawTape`) ou golpe de granito `#A94732` (`drawGranitoLine`), sombra dura sem desfoque (`applyZShadow`), sem vinheta quente e sem tinta sépia. Legenda em gelo `#F2EEE4`, **Barlow 600 em caixa de frase**, contorno carvão fino, sem caixa atrás, palavra falada em ocre `#D99A00`.
+> - **Ritmo calmo & anti-labirintite (2026-12-14 — novo padrão oficial):** mantenha as informações **mais tempo na tela** em blocos temáticos de **`4.0–7.5 s`** acumulando elementos gradualmente na cena, e mexa **bem menos a câmera**: **`rotDeg = 0` sempre**, **sem *whip-pans* agressivos**, **sem *flashes* brancos**, **sem micro-drift senoidal contínuo** em `camera25d.ts`. Use apenas deriva suave de câmera (`±12–26 px` ao longo do bloco) com zoom lento (`0.992 → 1.018`), paralaxe sutil (`FOCAL = 920`, `Z0 = -300`, `Z1 = -100`, `Z2 = 0`, `Z3 = +65`, `Z4 = +95`) e entradas suaves em `easeOutCubic` (`20 px` vertical sem giro). Priorize sempre conforto visual e leitura.
+
 ## Parâmetros Invariantes do Estilo
 
 | Pilar | Especificação Obrigatória | Referência |
 | :--- | :--- | :--- |
-| **Formato & Cadência** | `720×1280` (ou `1080×1920`), master `30 fps` com **`posterizeFrame(f, 30, 12)`** (`12 fps` real, `hold ∈ [48%, 65%]`, pico ACF em `lag_3`) | [Bíblia de Estilo](./references/biblia-estilo-documentario-25d.md) |
-| **Enquadramento & Área Segura** | Composição centralizada; nenhum elemento cortado em nenhum quadro (exceto *whips*). Conteúdo em `x ∈ [40, 680]`, `y ∈ [64, 975]`. Use `fitCameraToSafeArea(...)` e `layoutProblems(...)` de `safeFrame.ts` | [safeFrame.ts](./templates/engine/safeFrame.ts) |
-| **Voz & Roteiro** | Sem TTS sintético por padrão: ou `--no-voice` + roteiro minutado para o usuário gravar, ou áudio real transcrito via `mix_human_voice.py`; beats de `2.4–3.8s`, *motif loop* no final | [Padrão Reels & CTA](./references/padrao-reels-cta-e-karaoke.md) |
-| **Legenda Karaokê** | **Máximo 1 linha** (`≤ 23` chars / `≤ 4` pal.), texto branco `#FFFFFF` flutuando direto na cena abaixo de `y=975` (`y=1045`), destaque em **Ocre `#D99A00`**, contorno escuro fino (`3.6px`), **sem caixa preta nem sombra colorida** | [karaoke.ts](./templates/engine/karaoke.ts) |
-| **Imagens Reais** | Pessoa, obra, lugar ou objeto real citado na narração → buscar imagem real ([fetch_commons.py](./scripts/fetch_commons.py) ou web) e tratar no estilo editorial (recorte papel/sépia/grão) registrando créditos | [fetch_commons.py](./scripts/fetch_commons.py) |
-| **Arquitetura 2.5D** | `FOCAL=500`, `Z0=-560` (blur `2.05–2.65px`) → `Z1=-185` (título atrás) → `Z2=0` (cutout) → `Z3=+140` (fio/pinos) → `Z4=+200` (placas `cy ≤ 215`) → `Z5` spotlight/vinheta/grão `12fps` | [Bíblia de Estilo](./references/biblia-estilo-documentario-25d.md) |
-| **Endcard CTA** | **Sem excesso de molduras** (sem cartão, sem borda/bloco na foto, sem selo topo/fonte); retrato **recortado em P&B** integrado ao fundo, 100% **`Barlow Condensed`**, logo pequeno/discreto (`~155px`) e **CTA de proposta de valor** protagonista | [Padrão Reels & CTA](./references/padrao-reels-cta-e-karaoke.md) |
-| **Câmera & Transições** | Pans contínuos (`~ -106 → +108 px`), `slow_push_in` / `pull_out`, `whip_pan ±350..520 px` com motion blur direcional + RGB split, *white flash* (exceto `holdEnd` no beat final) | [Padrão Reels & CTA](./references/padrao-reels-cta-e-karaoke.md) |
-| **Luz, Cor & Textura** | Viés quente `R-B ∈ [35, 58]`, vinheta radial `0.35–0.78`, `laplacian_var ∈ [700, 1250]`; zero azul na paleta `@urafazitos` (`#25282A`, `#D99A00`, `#F2EEE4`, `#A94732`) | [Gates e Troubleshooting](./references/gates-de-qualidade.md) |
-| **Áudio & Sync AV** | Trilha Ré menor com *ducking* + micro-dip pré-corte + SFX (`whip`/`thud`/`flash`), `silêncio ≤ 1.0%`, `sync evento↔onset ≥ 78%` | [Gates e Troubleshooting](./references/gates-de-qualidade.md) |
+| **Formato & Cadência** | `720×1280` (ou `1080×1920`), master `30 fps` com **`posterizeFrame(f, 30, 12)`** (`12 fps` real, `hold ∈ [48%, 92%]`, `lag_3 > lag_1`) | [Bíblia de Estilo](./references/biblia-estilo-documentario-25d.md) |
+| **Enquadramento & Área Segura** | Composição centralizada; nenhum elemento cortado em nenhum quadro. Conteúdo em `x ∈ [40, 680]`, `y ∈ [64, 975]`. Use `fitCameraToSafeArea(...)` e `layoutProblems(...)` de `safeFrame.ts` | [safeFrame.ts](./templates/engine/safeFrame.ts) |
+| **Voz, Tempo & Pontas** | Sem TTS sintético por padrão: `--no-voice` + roteiro minutado ou áudio real via `mix_human_voice.py`. **Zero silêncio nas pontas** (`--trim-start` na 1ª palavra; endcard entra na última frase). Suporte a `--speed` (ex. `1.13` para respeitar teto de `≤ 89 s` em Reels). Blocos temáticos de `4.0–7.5 s`, *motif loop* no final | [Padrão Reels & CTA](./references/padrao-reels-cta-e-karaoke.md) |
+| **Legenda Karaokê** | **Máximo 1 linha** (`≤ 23` chars / `≤ 4` pal.), texto gelo `#F2EEE4` em **Barlow 600, caixa de frase**, flutuando direto na cena abaixo de `y=975` (`y=1045–1062`), palavra falada em **Ocre `#D99A00`**, contorno carvão fino, **sem caixa nem sombra borrada** | [karaoke.ts](./templates/engine/karaoke.ts) · [karaokeSubs.ts](./templates/engine/karaokeSubs.ts) |
+| **Imagens Reais** | Pessoa, obra, lugar ou objeto real citado na narração → buscar imagem real ([fetch_commons.py](./scripts/fetch_commons.py) ou web) e tratar em P&B com retícula sobre papel gelo, borda rasgada ([stylize_photo.py](./scripts/stylize_photo.py)), registrando créditos | [fetch_commons.py](./scripts/fetch_commons.py) |
+| **Arquitetura 2.5D Calma** | `FOCAL = 920`, `Z0 = -300` (palco `getStage`, `blur 2.2px` em `lambeWall`, `1.0px` nos demais) → `Z1 = -100` (título atrás) → `Z2 = 0` (cutout/foto) → `Z3 = +65` (fita/golpe de granito/seta) → `Z4 = +95` (placas/ribbons) → `Z5` luz dura/grão `12fps`, sem vinheta | [Bíblia de Estilo](./references/biblia-estilo-documentario-25d.md) |
+| **Endcard CTA** | **Sem excesso de molduras**; retrato oficial (`MemoriaIA/design-systems/rafazitos/assets/retrato-rafael-ocre.webp`) recortado em P&B ([cutout_portrait.py](./scripts/cutout_portrait.py)) sobre véu carvão com sombra dura, 100% **`Barlow Condensed`**, logo pequeno/discreto (`~155px`) e **CTA "SEGUE O @URAFAZITOS"** protagonista, entrando na última frase | [Padrão Reels & CTA](./references/padrao-reels-cta-e-karaoke.md) |
+| **Câmera & Transições** | **Padrão calmo (2026-12-14):** `rotDeg = 0` sempre, sem *whip-pans* e sem *flashes* brancos; deriva lateral suave `±12–26 px` (`p90_speed <= 45 px/s`, `whips <= 1.2 / 10s`), zoom lento `0.992 → 1.018`, entradas suaves em `easeOutCubic` (`20 px` vertical sem giro) | [Gates e Troubleshooting](./references/gates-de-qualidade.md) |
+| **Luz, Cor & Textura** | Luz dura, **sem vinheta** e **sem viés quente**; paleta fechada `@urafazitos` (carvão `#25282A`, ocre `#D99A00`, gelo `#F2EEE4`, granito `#A94732`), **zero azul, zero branco puro**: `G5` = `R-B ∈ [-8, 30]`, `vig ≥ 0.80`, `Y ∈ [45, 190]`, azul `≤ 0.5%`, branco puro `≤ 1%`; `G6` = `laplacian_var ∈ [700, 1600]` | [Gates e Troubleshooting](./references/gates-de-qualidade.md) |
+| **Áudio & Sync AV** | Trilha contínua Ré menor com *ducking* + SFX suaves (`--calm-sfx`: `paper` + `thud` moderado nos cortes, sem *whips* altos), `silêncio ≤ 1.0%`, `sync evento↔onset ≥ 78%` | [Gates e Troubleshooting](./references/gates-de-qualidade.md) |
 
 ---
 
-## Decisões Validadas com o Usuário (v3 aprovada, 2026-12-04)
+## Decisões Validadas com o Usuário
 
-Regras fechadas no vídeo "O sentido da colonização" (101 s, locução humana, versão aprovada como "perfeita"):
-
-1. **Imagens reais sem pedir permissão:** sempre que ajudar (pessoa, obra, lugar ou objeto real citado), buscar imagem real na internet (`fetch_commons.py`, `--wikipedia pt`, ou web) e aplicar o estilo aprovado: `stylize_photo.py --tone sepia --frame torn`, desenhada no `Z2` com alfinete vermelho no topo, sombra na mesa e entrada caindo (`easeOutBack`). Licença restrita/fair use: avisar antes de publicar.
-2. **Nada cortado, nunca:** composição centralizada; conteúdo a `~90%` do layout nominal; pan de cada beat de `-A` a `+A` com `maxPan(...)`; `fitCameraToSafeArea` só como rede de segurança. Inspecionar `corte + 9` e `corte_seguinte − 14` de todos os beats antes do render.
-3. **Legenda karaokê:** 1 linha, palavra ativa em ocre `#D99A00`, faixa própria abaixo de `y = 975`, desenhada depois do pós-processamento.
-4. **Cartão final:** sem molduras; retrato do autor recortado em P&B (`cutout_portrait.py`) integrado à mesa com halo quente; manchete de valor em 2 linhas (gelo + ocre); **botão grande "SEGUE O @URAFAZITOS" como CTA principal**; **sem linha de apoio**, sem código "T.01", sem fonte, sem "salva e segue", sem eco da tese; logo pequeno (`~155 px`, `alpha 0.85`); câmera assenta e não faz whip-out.
-5. **Áudio com locução humana:** narração com `loudnorm I=-16`, sem silêncio nas pontas (ver regras 8–9; o antigo `apad` de ~4 s após a última palavra foi abolido), trilha `--no-voice` com `duration_sec` do vídeo inteiro, *sidechain* sob a voz, `whip`+`thud` em todo corte e `thud` nas entradas do cartão final.
-6. **Gates:** enquadramento vence o G3. O cartão final parado pode levar o G1 a `~65.7%` de hold: aceitável, reporte ao usuário em vez de mexer no cartão.
-
-### Decisões de 2026-12-09 (vídeo "Ajuste fiscal", 92.6 s)
-
-7. **Retrato do cartão final é SEMPRE o oficial:** `retrato-rafael-ocre.webp` do segundo cérebro (`G:\Meu Drive\MemoriaIA\design-systems/rafazitos/assets/retrato-rafael-ocre.webp`, ou `design-systems/rafazitos/assets/` no cofre), recortado em P&B com `cutout_portrait.py`. Nunca usar outra foto (frames da gravação, recortes de thumbnails etc.).
-8. **Zero silêncio nas pontas:** o vídeo começa **na primeira palavra** e termina **logo após a última** (substitui o `apad` de ~4 s da regra 5). Corte a narração com `ffmpeg -ss <1ª palavra − 0.12 s> -to <fim da última + 0.15 s>` (fades de 30 ms/150 ms), desloque os timestamps de `words.json` e passe `--duration` = duração cortada ao `mix_human_voice.py`.
-9. **Cartão final entra durante a última frase falada:** `END_CARD_START` = início da última frase (ex.: "e criar condições..."), `END_CARD_SEC` = fim do áudio − `END_CARD_START` (~3–4 s); a frase deixa de ter beat próprio e a legenda karaokê continua sobre o cartão (`SUBS_K.draw` após o pós-processamento do cartão).
-10. **Quando o vídeo é só "fonte de áudio":** extraia o áudio (`ffmpeg -vn`), descarte a imagem; transcreva com `transcribe_words.py` e junte tokens partidos pelo Whisper ("R" "$" "78" → "R$ 78", "30" "%" → "30%") mantendo slots vazios para não deslocar índices.
-11. **Busca de foto de pessoa:** use o nome completo (`"Luiz Inácio Lula da Silva"`, não `"Lula"` — que retorna o molusco) e confira a imagem antes de estilizar.
-
-Implementação de referência de todas as regras: [examples/colonizacao-locucao-humana/](./examples/colonizacao-locucao-humana/).
+1. **Imagens reais sem pedir permissão:** sempre que ajudar (pessoa, obra, lugar ou objeto real citado), buscar imagem real na internet (`fetch_commons.py`, `--wikipedia pt`, ou web) e aplicar `stylize_photo.py` (P&B com retícula, borda rasgada), desenhada no `Z2` com fita crepe no topo e sombra dura. Licença restrita/fair use: avisar antes de publicar. Para pessoas pouco conhecidas, preferir busca pelo nome completo no Wikimedia Commons.
+2. **Nada cortado, nunca:** composição centralizada; conteúdo a `~90%` (`CS = 0.9`) do layout nominal; `fitCameraToSafeArea` como rede de segurança. Inspecionar pranchas de meio e fim de cada cena antes do render.
+3. **Legenda karaokê:** 1 linha, `Barlow 600` em caixa de frase, gelo `#F2EEE4` com destaque em ocre `#D99A00`, contorno carvão fino, faixa própria abaixo de `y = 975`, desenhada depois do pós-processamento. Conferir `words.json` contra a fala real (atenção a termos técnicos como `"ex ante"` / `"ex post"`, valores em `"R$"`/`"%"` e eventuais alucinações do Whisper no silêncio final).
+4. **Cartão final:** sempre usar o retrato oficial do cofre (`MemoriaIA/design-systems/rafazitos/assets/retrato-rafael-ocre.webp`) recortado em P&B com `cutout_portrait.py`; sem molduras; manchete de valor em 2 linhas (gelo + ocre); **botão grande "SEGUE O @URAFAZITOS" como CTA principal**; **sem linha de apoio**, sem código "T.01", sem fonte, sem "salva e segue", sem eco da tese; logo pequeno (`~155 px`, `alpha 0.85`). Entra durante a última frase falada (mantendo `SUBS_K.draw` ativo abaixo de `y = 975`).
+5. **Zero silêncio nas pontas:** cortar o silêncio inicial antes da 1ª palavra (`--trim-start`) e encerrar logo após o fim do cartão final (~3.5–4.0 s após a última frase).
+6. **Ritmo calmo / anti-labirintite (2026-12-14):** blocos temáticos longos (`4.0–7.5 s`) com acúmulo progressivo de elementos no mesmo quadro, sem troca rápida a cada 2 s, sem rotação de câmera, sem *whip-pans* e sem *flashes* brancos.
 
 ---
 
 ## Runbook Passo a Passo
 
 ### Passo 0 — Setup do Projeto de Vídeo
-1. Copie o motor base de [./templates/engine/](./templates/engine/) para o repositório alvo (`doc25d.html`, `vite.doc25d.config.ts` e `src/doc25d/`, incluindo `karaoke.ts` e `safeFrame.ts`).
+1. Copie o motor base de [./templates/engine/](./templates/engine/) para o repositório alvo (`doc25d.html`, `vite.doc25d.config.ts` e `src/doc25d/`, incluindo `karaoke.ts` / `karaokeSubs.ts` e `safeFrame.ts`).
 2. Garanta dependências instaladas:
-   - Node: `typescript`, `vite`, `playwright-core` (com Chromium instalado no cache Playwright ou `/Applications/Google Chrome.app`).
-   - Python: `numpy`, `pillow` + `ffmpeg`/`ffprobe`; e `mlx_whisper` ou `faster_whisper` quando houver áudio gravado pelo usuário.
+   - Node: `typescript`, `vite`, `playwright-core` (com Chromium do cache Playwright, Chrome ou Edge).
+   - Python: `numpy`, `pillow`, `opencv-python-headless` + `ffmpeg`/`ffprobe`; e `mlx_whisper` (Apple Silicon) ou `faster_whisper` quando houver áudio gravado pelo usuário.
 
-### Passo 1 — Roteiro, Beats e Fluxo de Voz
+### Passo 1 — Roteiro, Cenas Temáticas e Fluxo de Voz
 Leia [./references/roteiro-e-ritmo.md](./references/roteiro-e-ritmo.md) e [./references/padrao-reels-cta-e-karaoke.md](./references/padrao-reels-cta-e-karaoke.md):
-1. Estruture em beats de `2.4–3.8s` alternando palcos `Z0` (`woodDesk` ↔ `parchmentFactory`) e definindo o **prop de *motif loop***.
-2. Mantenha todo conteúdo dentro de `x ∈ [40, 680]`, `y ∈ [64, 975]` (`placas/ribbons Z4` em `cy ≤ 215`) para nunca colidir com a legenda karaokê (`y = 1045`).
+1. Agrupe o roteiro em **cenas temáticas de `4.0–7.5 s`** alternando palcos `Z0` escuros (`lambeWall`, `chapaCarvao`) e claro (`papelGelo`) de [stages.ts](./templates/engine/stages.ts), definindo o **prop de *motif loop***. Cada cena acumula seus elementos conforme as cláusulas são faladas, e o elemento âncora entra no corte (`d: -0.15` na primeira palavra da cena) para nunca abrir quadro vazio.
+2. Mantenha todo conteúdo dentro de `x ∈ [40, 680]`, `y ∈ [64, 975]` para nunca colidir com a legenda karaokê (`y = 1045–1062`).
 3. Escolha o modo de áudio:
-   - **Sem narração gravada ainda:** crie `audio_script.json` a partir de [./templates/audio-script.example.json](./templates/audio-script.example.json) e rode com `--no-voice`, entregando o roteiro minutado junto com o vídeo.
-   - **Com narração enviada pelo usuário:** mapeie os `beat_starts` a partir dos timestamps reais da fala.
+   - **Com narração enviada pelo usuário (padrão Reels):** meça o silêncio inicial antes da 1ª palavra (`--trim-start`), aplique `--speed` se o vídeo precisar caber num teto (ex. `1.13` para `≤ 89 s`) e mapeie `beats.json` nas entradas das cenas temáticas.
+   - **Sem narração gravada ainda:** crie `audio_script.json` a partir de [./templates/audio-script.example.json](./templates/audio-script.example.json) e rode `generate_audio.py --no-voice`.
 
-### Passo 2 — Buscar Imagens Reais, Gerar Ilustrações e Recortar Retrato P&B
-1. Busque fotos/gravuras reais citadas na narração com [./scripts/fetch_commons.py](./scripts/fetch_commons.py) registrando créditos.
-   - Sem foto no Commons: use a imagem principal do verbete da Wikipédia (`--wikipedia pt`); se ainda faltar, busque na web. Licença "Conteúdo restrito"/fair use em `*.credits.json`: avise o usuário antes de publicar.
-   - Trate a foto no estilo editorial com [./scripts/stylize_photo.py](./scripts/stylize_photo.py) (`--tone sepia --frame torn` para personagens históricos; amplia fotos pequenas de verbete):
-     ```bash
-     python scripts/fetch_commons.py --query "Caio Prado Júnior" --wikipedia pt --pick 0 --out public/doc25d/raw/caio.jpg
-     python scripts/stylize_photo.py --in public/doc25d/raw/caio.jpg --out public/doc25d/assets/caio_cutout.png --tone sepia --frame torn --size 560
-     ```
-2. Prepare backdrops (`9:16`) e cutouts sobre `#FFFFFF` com [./scripts/prepare_assets.py](./scripts/prepare_assets.py):
-   ```bash
-   python scripts/prepare_assets.py \
-     --raw-dir public/doc25d/raw \
-     --out-dir public/doc25d/assets \
-     --backdrop wood_desk_bg.png:0.0 \
-     --backdrop parchment_factory_bg.png:0.045 \
-     --cutout manifesto_book.png \
-     --cutout worker_cutout.png \
-     --cutout broken_chains_emblem.png:enclosed_white
-   ```
-3. Para o endcard integrado ao fundo, extraia o **retrato recortado P&B transparente** (sem borda e sem bloco colorido atrás) com [./scripts/cutout_portrait.py](./scripts/cutout_portrait.py):
-   ```bash
-   python scripts/cutout_portrait.py \
-     --input path/to/retrato-fundo-solido.webp \
-     --out public/doc25d/assets/retrato_cutout_pb.png
-   ```
-4. Inspecione os PNGs gerados para confirmar ausência de halo branco/ocre nos recortes e cabelo.
+### Passo 2 — Buscar Imagens Reais e Recortar Retrato P&B
+1. Busque fotos/gravuras reais citadas na narração com [./scripts/fetch_commons.py](./scripts/fetch_commons.py) registrando `*.credits.json`, e trate com [./scripts/stylize_photo.py](./scripts/stylize_photo.py) (`--frame torn`).
+2. Prepare texturas neutras e eventuais cutouts sobre `#FFFFFF` com [./scripts/prepare_assets.py](./scripts/prepare_assets.py).
+3. Recorte o retrato oficial (`retrato-rafael-ocre.webp`) em P&B transparente com [./scripts/cutout_portrait.py](./scripts/cutout_portrait.py) e inspecione visualmente os PNGs gerados.
 
 ### Passo 3 — Áudio & Legenda Karaokê (1 Linha + Ocre)
-- **Fluxo A — Com narração enviada pelo usuário (padrão recomendado para Reels):**
-  Execute [./scripts/mix_human_voice.py](./scripts/mix_human_voice.py) (ou apenas [./scripts/transcribe_words.py](./scripts/transcribe_words.py) se for mixar separado):
-  ```bash
-  python scripts/mix_human_voice.py \
-    --audio path/to/narracao.mp4 \
-    --beat-starts 0,4.3,8.2,... \
-    --flashes 58.0,85.2 \
-    --out-wav out/audio_mix.wav \
-    --out-ts src/subtitlesData.ts \
-    --out-json out/words.json
-  ```
-- **Fluxo B — Trilha + SFX sem voz sintética (usuário vai gravar depois):**
-  Execute [./scripts/generate_audio.py](./scripts/generate_audio.py) com `--no-voice`:
+- **Fluxo A — Com narração enviada pelo usuário:**
+  1. Transcreva (ou rode `mix_human_voice.py` com `--trim-start` e `--speed`) e **audite** `words.json` corrigindo termos técnicos e removendo eventuais alucinações finais no silêncio.
+  2. Mixe com `mix_human_voice.py` (com `--skip-stt` se já auditou o JSON; `--calm-sfx` já é o padrão):
+     ```bash
+     python scripts/mix_human_voice.py \
+       --audio path/to/narracao.mp4 \
+       --trim-start 0.98 \
+       --speed 1.13 \
+       --beat-starts 0,4.0,8.2,... \
+       --out-wav out/audio_mix.wav \
+       --out-ts src/subtitlesData.ts \
+       --out-json out/words.json
+     ```
+- **Fluxo B — Trilha + SFX sem voz sintética:**
   ```bash
   python scripts/generate_audio.py \
     --script-json audio_script.json \
@@ -121,44 +93,32 @@ Leia [./references/roteiro-e-ritmo.md](./references/roteiro-e-ritmo.md) e [./ref
     --out-timing out/audio_timing.json \
     --no-voice
   ```
-  *(Use sem `--no-voice` apenas quando o usuário pedir explicitamente narração TTS sintética).*
 
-### Passo 4 — Montar Cenas 2.5D, Legenda Limpa e Endcard CTA
-Seguindo [./references/padrao-reels-cta-e-karaoke.md](./references/padrao-reels-cta-e-karaoke.md):
-1. Configure `FOCAL_25D = 500`, `Z0 = -560` (`blur(2.05px–2.65px)`), `Z1 = -185`, `Z2 = 0`, `Z3 = +140`, `Z4 = +200`, pans contínuos (`~ -106 → +108 px`) + whips (`±350..520 px`) e valide com `fitCameraToSafeArea` / `layoutProblems` de [safeFrame.ts](./templates/engine/safeFrame.ts).
-2. Nos beats com legenda, renderize `drawKaraokeSubtitle(ctx, posterizeFrame(f, 30, 12) / 30, KARAOKE_LINES)` de [karaoke.ts](./templates/engine/karaoke.ts) **após** `applyPostProcess(...)` — texto branco `#FFFFFF`, destaque em **Ocre `#D99A00`**, contorno escuro fino, **sem caixa preta nem sombra laranja**, máximo 1 linha.
-3. No **beat final (Endcard CTA)** use `holdEnd = true` (sem *whip-out*), retrato P&B recortado integrado diretamente ao palco iluminado, 100% `Barlow Condensed`, proposta de valor forte explicando **por que seguir** + botão limpo em `#D99A00` + logo pequeno/discreto (`~155 px`), **zero excesso de molduras**.
-   - Template pronto: `drawEndCard(ctx, t, { headline: [linha1, linha2Ocre], button, portrait, signature })` (sem `sub`: o botão SEGUE é o CTA principal) de [endCard.ts](./templates/engine/endCard.ts).
-4. **Movimento sem cortar nada:** planeje o pan de cada beat com `maxPan(boxes, zoomFinal, "x")` de [safeFrame.ts](./templates/engine/safeFrame.ts) (a câmera vai de `-A` a `+A`) e desenhe o conteúdo a `~90%` do layout nominal para sobrar folga. Nunca use só `fitCameraToSafeArea` para "salvar" um layout apertado: ele puxa a câmera para o centro e congela o beat (G1/G3 falham).
-5. Exemplo completo e testado: [examples/colonizacao-locucao-humana/](./examples/colonizacao-locucao-humana/).
-
-### Windows
-`render_video.mjs` e `stills.mjs` procuram Chromium/Chrome/Edge em Windows, macOS e Linux (ou `CHROME_PATH`) e sobem o `vite preview` com `shell: true`. Se o preview não responder, suba-o à mão (`npx vite preview --port 4179 --strictPort`) e rode com `--no-server`. No Windows, rode `verify_video.py` com `PYTHONIOENCODING=utf-8`.
+### Passo 4 — Montar Cenas 2.5D Calmas, Legenda Limpa e Endcard CTA
+1. Configure `FOCAL = 920`, `Z0 = -300`, `Z1 = -100`, `Z2 = 0`, `Z3 = +65`, `Z4 = +95`, câmera com `rotDeg = 0`, deriva suave `±12–26 px`, zoom `0.992 → 1.018`, `flashAlpha = 0`, entradas em `easeOutCubic` sem giro, e valide `layoutProblems` (`layout: []`).
+2. Desenhe a legenda (`KaraokeSubs` ou `drawKaraokeSubtitle`) **após** `applyPostProcess(...)` com tempo quantizado a `12 fps`.
+3. No **beat final (Endcard CTA)** faça-o entrar na última frase falada (mantendo `SUBS_K.draw(ctx, tSec)` ativo em `y = 1062`), com `drawEndCard(...)` de [endCard.ts](./templates/engine/endCard.ts) e câmera estável.
 
 ### Passo 5 — Renderizar em Headless (`12fps/30fps`) + FFmpeg
 ```bash
-npx tsc --noEmit && npx vite build --config vite.config.ts
+npx tsc --noEmit && npx vite build --config vite.doc25d.config.ts
 node scripts/render_video.mjs \
   --html doc25d.html \
   --audio out/audio_mix.wav \
   --out out/video_final.mp4 \
   --frames-dir out/frames \
-  --beat-cuts 0,345,618,...
+  --beat-cuts 0,120,248,...
 ```
+*(No Windows, se necessário, suba o servidor Vite separado e passe `--no-server --port 4173` para `render_video.mjs` / `stills.mjs`.)*
 
 ### Passo 6 — Auditoria Automática (Gates `G1–G7`) e Inspeção Visual
 Rode [./scripts/verify_video.py](./scripts/verify_video.py) no MP4 final:
 ```bash
 python scripts/verify_video.py --video out/video_final.mp4 --out-dir out
 ```
-1. Exija **`7/7 PASS`** nos Gates `G1–G7` (guia de calibração em [./references/gates-de-qualidade.md](./references/gates-de-qualidade.md)).
+1. Exija **`7/7 PASS`** nos Gates `G1–G7` calibrados para o padrão calmo + Centro (guia em [./references/gates-de-qualidade.md](./references/gates-de-qualidade.md)).
 2. Gere uma prancha panorâmica completa (com `analyze_reference.extract_exact_frames` + `build_grid_image`) + um frame em resolução cheia do endcard e **inspecione visualmente** todas as pranchas:
-   - Legenda karaokê sempre em 1 linha única, sem caixa preta nem sombra colorida, sem encostar em placas/endcard.
+   - Legenda karaokê sempre em 1 linha única, Barlow 600 gelo em caixa de frase, sem caixa nem sombra borrada, sem encostar em placas/endcard.
+   - Nada fora do sistema: sem madeira, pergaminho, sépia, alfinete, vinheta, branco puro ou azul; ocre nunca como texto sobre papel gelo.
    - Endcard sem molduras extras, foto P&B recortada limpa e CTA protagonista legível.
-   - Nenhum texto ou objeto cortado fora da área segura; motion blur limpo nos whips.
-
-### Passo 7 — Engenharia Reversa de Novas Referências (Opcional)
-Se o usuário fornecer um novo vídeo de referência `.mp4`/`.vtt`, analise-o antes de codificar com [./scripts/analyze_reference.py](./scripts/analyze_reference.py):
-```bash
-python scripts/analyze_reference.py --video ref.mp4 --vtt ref.vtt --out-dir ref_analysis
-```
+   - Nenhum texto ou objeto cortado fora da área segura e nenhuma sobreposição entre elementos acumulados na cena.

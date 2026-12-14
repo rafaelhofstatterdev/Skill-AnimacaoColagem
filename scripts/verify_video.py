@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Auditoria automática de qualidade (Gates G1-G7) e geração de pranchas visuais
-para qualquer vídeo gerado no estilo Documentário Retrô 2.5D.
+para vídeos da colagem 2.5D do @urafazitos (mundo do Centro, 2026-12-12).
 """
 
 from __future__ import annotations
@@ -31,42 +31,49 @@ def evaluate_gates(metrics: dict) -> list[dict]:
         {
             "gate": "G1. Cadência Real (12fps/30fps)",
             "measured": f"hold={cad['hold_pct']}%, MAD_ACF(lag_3)={cad['mad_autocorr']['lag_3']} > lag_1={cad['mad_autocorr']['lag_1']}",
-            "target": "hold ∈ [48%, 65%] & lag_3 > lag_1",
-            "passed": (48.0 <= cad["hold_pct"] <= 65.0) and (cad["mad_autocorr"]["lag_3"] > cad["mad_autocorr"]["lag_1"]),
+            "target": "hold ∈ [48%, 92%] & lag_3 > lag_1",
+            "passed": (48.0 <= cad["hold_pct"] <= 92.0) and (cad["mad_autocorr"]["lag_3"] > cad["mad_autocorr"]["lag_1"]),
         },
         {
-            "gate": "G2. Ritmo de Beats (ASL)",
+            "gate": "G2. Ritmo de Leitura (Blocos Calmos)",
             "measured": f"ASL={ed['asl_sec']}s ({ed['beat_count']} beats, {ed['beats_per_10s']}/10s)",
-            "target": "ASL ∈ [2.4s, 3.8s] (ou >= 2.5 beats/10s)",
-            "passed": (2.4 <= ed["asl_sec"] <= 3.8) or (ed["beats_per_10s"] >= 2.5),
+            "target": "ASL ∈ [3.8s, 7.5s] (ou <= 2.8 beats/10s)",
+            "passed": (3.8 <= ed["asl_sec"] <= 7.5) or (ed["beats_per_10s"] <= 2.8),
         },
         {
-            "gate": "G3. Dinâmica de Câmera & Whips",
+            "gate": "G3. Câmera Estável (Anti-Labirintite)",
             "measured": f"p90_speed={cg['p90_speed_px_s']} px/s, whips={cg['whip_peak_count']} ({whips_per_10s:.1f}/10s)",
-            "target": "p90 >= 140 px/s & whips >= 3 / 10s",
-            "passed": (cg["p90_speed_px_s"] >= 140.0) and (whips_per_10s >= 3.0),
+            "target": "p90 <= 45.0 px/s & whips <= 1.2 / 10s",
+            "passed": (cg["p90_speed_px_s"] <= 45.0) and (whips_per_10s <= 1.2),
         },
         {
-            "gate": "G4. Profundidade 2.5D (Paralaxe)",
+            "gate": "G4. Profundidade 2.5D Sutil",
             "measured": f"mean_parallax_std={cg['mean_parallax_std_px']} px, p90={cg['p90_parallax_std_px']} px",
-            "target": "mean_parallax_std >= 1.4 px",
-            "passed": cg["mean_parallax_std_px"] >= 1.4,
+            "target": "mean_parallax_std ∈ [0.3, 1.5] px",
+            "passed": 0.3 <= cg["mean_parallax_std_px"] <= 1.5,
         },
         {
-            "gate": "G5. Luz, Temperatura & Vinheta",
-            "measured": f"R-B={gl['mean_warm_cool_rb']}, vig={gl['mean_vignette_ratio']}, Y={gl['mean_luma']}",
-            "target": "R-B ∈ [35, 58]; vig ∈ [0.35, 0.78]; Y ∈ [70, 130]",
+            # Mundo do Centro (2026-12-12): cor neutra (sem viés quente/sépia), sem vinheta, sem azul, sem branco puro.
+            "gate": "G5. Luz & Paleta do Centro",
+            "measured": (
+                f"R-B={gl['mean_warm_cool_rb']}, vig={gl['mean_vignette_ratio']}, Y={gl['mean_luma']}, "
+                f"azul_max={gl.get('max_blue_pct')}%, branco_puro_max={gl.get('max_pure_white_pct')}%"
+            ),
+            "target": "R-B ∈ [-8, 30]; vig >= 0.80; Y ∈ [45, 190]; azul <= 0.5%; branco puro <= 1%",
             "passed": (
-                (35.0 <= gl["mean_warm_cool_rb"] <= 58.0)
-                and (0.35 <= gl["mean_vignette_ratio"] <= 0.78)
-                and (70.0 <= gl["mean_luma"] <= 130.0)
+                (-8.0 <= gl["mean_warm_cool_rb"] <= 30.0)
+                and (gl["mean_vignette_ratio"] >= 0.80)
+                and (45.0 <= gl["mean_luma"] <= 190.0)
+                and (gl.get("max_blue_pct", 0.0) <= 0.5)
+                and (gl.get("max_pure_white_pct", 0.0) <= 1.0)
             ),
         },
         {
-            "gate": "G6. Textura Analógica (Laplaciano)",
+            # Recalibrado em 2026-12-12: luz dura, sombra dura e retícula deixam a imagem mais nítida que as referências.
+            "gate": "G6. Textura (Laplaciano)",
             "measured": f"laplacian_var={gl['mean_laplacian_var']}",
-            "target": "laplacian_var ∈ [700, 1250]",
-            "passed": 700.0 <= gl["mean_laplacian_var"] <= 1250.0,
+            "target": "laplacian_var ∈ [700, 1600]",
+            "passed": 700.0 <= gl["mean_laplacian_var"] <= 1600.0,
         },
         {
             "gate": "G7. Áudio & Sincronia AV",
@@ -88,7 +95,7 @@ def evaluate_gates(metrics: dict) -> list[dict]:
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Audita um MP4 contra os 7 gates do estilo Documentário Retrô 2.5D.")
+    p = argparse.ArgumentParser(description="Audita um MP4 contra os 7 gates da colagem 2.5D do @urafazitos.")
     p.add_argument("--video", type=Path, required=True, help="Caminho do MP4 renderizado")
     p.add_argument("--out-dir", type=Path, default=Path("out"), help="Diretório de saída do JSON e pranchas")
     p.add_argument("--whip-frame", type=int, default=None, help="Frame central opcional da tira 1-frame de whip")

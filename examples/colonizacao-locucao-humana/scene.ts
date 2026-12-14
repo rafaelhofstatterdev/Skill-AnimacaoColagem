@@ -1,9 +1,10 @@
 import { applyLayerTransform, sampleCamera25D } from "./camera25d";
 import {
   FONTS, PALETTE, applyZShadow, clearShadow, drawArchivalClipping, drawCurvedRibbon,
-  drawHandUnderline, drawRedPin, drawRedString, drawTornPaperCard, drawWaxSeal,
+  drawHandUnderline, drawTape, drawGranitoLine, drawTornPaperCard, drawSeal,
 } from "./drawUtils";
 import { drawIcon } from "./icons";
+import { getStage, inkFor, type StageKind } from "./stages";
 import { applyPostProcess } from "./postFx";
 import { clamp01, easeOutBack, easeOutCubic, posterizeFrame, pseudoNoise1D } from "./timing";
 import type { CameraKeyframe, DocAssets } from "./types";
@@ -23,18 +24,17 @@ export const END_CARD_START = 101.0; // logo após a última palavra (100.82 s)
 export const END_CARD_SEC = 4.0;
 export const TOTAL = Math.ceil((END_CARD_START + END_CARD_SEC) * FPS);
 
-export const OCHRE = "#D08A2A";
+export const OCHRE = "#D99A00";
 
 export interface Assets extends DocAssets {
-  wood: HTMLImageElement;
-  parchment: HTMLImageElement;
-  cork: HTMLImageElement;
   photos: Record<string, HTMLImageElement>;
   signature: HTMLImageElement;
 }
 
 // ---------------------------------------------------------------- elementos
-type Bg = "wood" | "parchment" | "cork";
+type Bg = StageKind; // lambeWall (rua, escuro) | papelGelo (documento, claro) | chapaCarvao (manchete, escuro)
+/** Palco do beat em desenho: decide a tinta do texto solto (carvão no papel gelo; gelo/ocre nos palcos escuros). */
+let CUR_BG: Bg = "lambeWall";
 type El =
   | { k: "big"; aw: number; d?: number; text: string; y: number; size: number; color?: string }
   | { k: "counter"; aw: number; d?: number; from: number; to: number; dur: number; y: number; size: number }
@@ -68,79 +68,79 @@ const ribbon = (aw: number, text: string, y: number, w = 620, h = 86): El => ({ 
 
 const BEATS: BeatDef[] = [
   // 0 — O Brasil não foi criado para os brasileiros.
-  { bg: "wood", els: [big(1, "BRASIL", -330, 160, PALETTE.goldAged), icon(0, "brazil", 0, -110, 1.05), card(3, "NÃO FOI CRIADO", 0, 170, 440, 78, -1.5), card(6, "PARA OS BRASILEIROS", 0, 262, 540, 74, 1.2, true)] },
+  { bg: "lambeWall", els: [big(1, "BRASIL", -330, 160, PALETTE.ocre), icon(0, "brazil", 0, -110, 1.05), card(3, "NÃO FOI CRIADO", 0, 170, 440, 78, -1.5), card(6, "PARA OS BRASILEIROS", 0, 262, 540, 74, 1.2, true)] },
   // 1 — Calma, eu vou te explicar.
-  { bg: "parchment", els: [big(8, "CALMA.", -300, 150, PALETTE.inkDark), icon(8, "magnifier", 90, -60, 1.0, -14), card(10, "EU VOU TE EXPLICAR", 0, 230, 500, 80, -1)] },
+  { bg: "papelGelo", els: [big(8, "CALMA.", -300, 150, PALETTE.carvao), icon(8, "magnifier", 90, -60, 1.0, -14), card(10, "EU VOU TE EXPLICAR", 0, 230, 500, 80, -1)] },
   // 2 — Imagina que você seja um empresário português
-  { bg: "wood", els: [big(13, "IMAGINE", -380, 120, PALETTE.goldAged), icon(16, "tophat", 0, -140, 0.95), icon(18, "coinsack", -200, 60, 0.6, -8), icon(19, "coinsack", 205, 70, 0.55, 9), card(18, "EMPRESÁRIO PORTUGUÊS", 0, 230, 560, 80, -1.2, true)] },
+  { bg: "lambeWall", els: [big(13, "IMAGINE", -380, 120, PALETTE.ocre), icon(16, "tophat", 0, -140, 0.95), icon(18, "coinsack", -200, 60, 0.6, -8), icon(19, "coinsack", 205, 70, 0.55, 9), card(18, "EMPRESÁRIO PORTUGUÊS", 0, 230, 560, 80, -1.2, true)] },
   // 3 — há 500 anos
-  { bg: "parchment", els: [counter(20, 2026, 1526, 0.7, -320, 180), icon(20, "caravel", 0, -40, 1.05), card(21, "HÁ 500 ANOS", 0, 240, 380, 80, 1.5, true)], flashAw: 22 },
+  { bg: "papelGelo", els: [counter(20, 2026, 1526, 0.7, -320, 180), icon(20, "caravel", 0, -40, 1.05), card(21, "HÁ 500 ANOS", 0, 240, 380, 80, 1.5, true)], flashAw: 22 },
   // 4 — e descubra uma terra gigantesca
-  { bg: "parchment", els: [big(26, "TERRA", -380, 140, PALETTE.inkDark), icon(24, "brazil", 0, -90, 1.3), card(27, "GIGANTESCA", 0, 255, 420, 84, -1.5, true)] },
+  { bg: "papelGelo", els: [big(26, "TERRA", -380, 140, PALETTE.carvao), icon(24, "brazil", 0, -90, 1.3), card(27, "GIGANTESCA", 0, 255, 420, 84, -1.5, true)] },
   // 5 — cheia de recursos naturais
-  { bg: "wood", els: [icon(28, "brazil", 0, -80, 0.9), icon(30, "tree", -205, -300, 0.55), icon(30, "goldbars", 205, -290, 0.5, 0, 0.15), icon(31, "sugarsack", -215, 90, 0.5, -6), icon(31, "coffeesack", 215, 100, 0.5, 7, 0.15), card(30, "RECURSOS NATURAIS", 0, 270, 520, 78, 1, true)] },
+  { bg: "lambeWall", els: [icon(28, "brazil", 0, -80, 0.9), icon(30, "tree", -205, -300, 0.55), icon(30, "goldbars", 205, -290, 0.5, 0, 0.15), icon(31, "sugarsack", -215, 90, 0.5, -6), icon(31, "coffeesack", 215, 100, 0.5, 7, 0.15), card(30, "RECURSOS NATURAIS", 0, 270, 520, 78, 1, true)] },
   // 6 — Você tem duas possibilidades.
-  { bg: "cork", els: [big(34, "DUAS", -390, 120, PALETTE.goldAged), card(34, "1", -150, -110, 220, 260, -4, false, 170), card(35, "2", 150, -90, 220, 260, 5, true, 170), card(35, "POSSIBILIDADES", 0, 220, 480, 78, -1)] },
+  { bg: "chapaCarvao", els: [big(34, "DUAS", -390, 120, PALETTE.ocre), card(34, "1", -150, -110, 220, 260, -4, false, 170), card(35, "2", 150, -90, 220, 260, 5, true, 170), card(35, "POSSIBILIDADES", 0, 220, 480, 78, -1)] },
   // 7 — A primeira é construir uma sociedade desenvolvida
-  { bg: "parchment", els: [card(36, "CAMINHO 1", 0, -430, 340, 70, -2), icon(39, "people", 0, -130, 1.05), card(41, "SOCIEDADE", 0, 170, 400, 78), card(42, "DESENVOLVIDA", 0, 258, 450, 72, 1.5, true)] },
+  { bg: "papelGelo", els: [card(36, "CAMINHO 1", 0, -430, 340, 70, -2), icon(39, "people", 0, -130, 1.05), card(41, "SOCIEDADE", 0, 170, 400, 78), card(42, "DESENVOLVIDA", 0, 258, 450, 72, 1.5, true)] },
   // 8 — com uma economia diversificada
-  { bg: "parchment", els: [card(43, "CAMINHO 1", 0, -430, 340, 70, -2), icon(45, "bars", 0, -140, 1.0), card(45, "ECONOMIA", 0, 170, 380, 78, 1), card(46, "DIVERSIFICADA", 0, 258, 460, 72, -1.5, true)] },
+  { bg: "papelGelo", els: [card(43, "CAMINHO 1", 0, -430, 340, 70, -2), icon(45, "bars", 0, -140, 1.0), card(45, "ECONOMIA", 0, 170, 380, 78, 1), card(46, "DIVERSIFICADA", 0, 258, 460, 72, -1.5, true)] },
   // 9 — cidades e uma população próspera
-  { bg: "parchment", els: [card(47, "CIDADES", 0, -420, 330, 74, 2), icon(47, "city", 0, -150, 1.1), icon(50, "people", 0, 40, 0.6), card(50, "POPULAÇÃO PRÓSPERA", 0, 250, 540, 80, -1, true)] },
+  { bg: "papelGelo", els: [card(47, "CIDADES", 0, -420, 330, 74, 2), icon(47, "city", 0, -150, 1.1), icon(50, "people", 0, 40, 0.6), card(50, "POPULAÇÃO PRÓSPERA", 0, 250, 540, 80, -1, true)] },
   // 10 — A segunda é produzir aquilo que os europeus querem comprar
-  { bg: "wood", els: [card(52, "CAMINHO 2", 0, -440, 340, 70, 2, true), icon(55, "caravel", -110, -130, 0.75), arrow(58, -10, -200, 220, -300, -50), card(59, "EUROPA", 190, -330, 230, 66, 4), card(60, "O QUE ELES QUEREM", 0, 220, 520, 80, -1)] },
+  { bg: "lambeWall", els: [card(52, "CAMINHO 2", 0, -440, 340, 70, 2, true), icon(55, "caravel", -110, -130, 0.75), arrow(58, -10, -200, 220, -300, -50), card(59, "EUROPA", 190, -330, 230, 66, 4), card(60, "O QUE ELES QUEREM", 0, 220, 520, 80, -1)] },
   // 11 — gastando o mínimo possível e lucrando o máximo possível
-  { bg: "wood", els: [card(64, "CUSTO MÍNIMO", -40, -260, 430, 90, -3), icon(62, "coinsack", 0, -40, 0.75), card(69, "LUCRO MÁXIMO", 30, 200, 460, 96, 2.5, true), under(70, -170, 262, 400)] },
+  { bg: "lambeWall", els: [card(64, "CUSTO MÍNIMO", -40, -260, 430, 90, -3), icon(62, "coinsack", 0, -40, 0.75), card(69, "LUCRO MÁXIMO", 30, 200, 460, 96, 2.5, true), under(70, -170, 262, 400)] },
   // 12 — Foi essencialmente essa segunda lógica
-  { bg: "cork", els: [big(75, "LÓGICA", -400, 130, PALETTE.goldAged), card(71, "2", 0, -110, 260, 330, -3, true, 220), stamp(74, "ESCOLHIDA", 0, -110, -12, 58), card(75, "A SEGUNDA LÓGICA", 0, 230, 520, 80, 1)], flashAw: 74 },
+  { bg: "chapaCarvao", els: [big(75, "LÓGICA", -400, 130, PALETTE.ocre), card(71, "2", 0, -110, 260, 330, -3, true, 220), stamp(74, "ESCOLHIDA", 0, -110, -12, 58), card(75, "A SEGUNDA LÓGICA", 0, 230, 520, 80, 1)], flashAw: 74 },
   // 13 — que orientou a colonização brasileira
-  { bg: "parchment", els: [icon(77, "caravel", 0, -230, 0.95), icon(79, "brazil", 0, 0, 0.55), ribbon(79, "COLONIZAÇÃO", 130, 600, 92), card(80, "BRASILEIRA", 0, 270, 360, 70, -1.5, true)] },
+  { bg: "papelGelo", els: [icon(77, "caravel", 0, -230, 0.95), icon(79, "brazil", 0, 0, 0.55), ribbon(79, "COLONIZAÇÃO", 130, 600, 92), card(80, "BRASILEIRA", 0, 270, 360, 70, -1.5, true)] },
   // 14 — Quando a Europa queria açúcar, produzíamos açúcar.
-  { bg: "cork", els: [card(81, "A EUROPA QUERIA:", 0, -440, 470, 72, -2), icon(85, "sugarsack", 0, -170, 0.95), clip(86, "AÇÚCAR", "SÉCULOS XVI–XVII", 0, 150, 460, 170, -2)] },
+  { bg: "chapaCarvao", els: [card(81, "A EUROPA QUERIA:", 0, -440, 470, 72, -2), icon(85, "sugarsack", 0, -170, 0.95), clip(86, "AÇÚCAR", "SÉCULOS XVI–XVII", 0, 150, 460, 170, -2)] },
   // 15 — Quando queria ouro, extraíamos ouro.
-  { bg: "cork", els: [card(88, "A EUROPA QUERIA:", 0, -440, 470, 72, 2), icon(90, "goldbars", 0, -170, 1.0), clip(91, "OURO", "SÉCULO XVIII", 0, 150, 440, 170, 2)] },
+  { bg: "chapaCarvao", els: [card(88, "A EUROPA QUERIA:", 0, -440, 470, 72, 2), icon(90, "goldbars", 0, -170, 1.0), clip(91, "OURO", "SÉCULO XVIII", 0, 150, 440, 170, 2)] },
   // 16 — Quando queria café, produzíamos café.
-  { bg: "cork", els: [card(93, "A EUROPA QUERIA:", 0, -440, 470, 72, -1.5), icon(95, "coffeesack", 0, -170, 0.95), clip(96, "CAFÉ", "SÉCULO XIX", 0, 150, 440, 170, -1.5)] },
+  { bg: "chapaCarvao", els: [card(93, "A EUROPA QUERIA:", 0, -440, 470, 72, -1.5), icon(95, "coffeesack", 0, -170, 0.95), clip(96, "CAFÉ", "SÉCULO XIX", 0, 150, 440, 170, -1.5)] },
   // 17 — Percebe o padrão?
-  { bg: "cork", els: [clip(98, "AÇÚCAR", "XVI–XVII", -150, -360, 300, 130, -4), clip(98, "OURO", "XVIII", 150, -170, 300, 130, 3, ), clip(98, "CAFÉ", "XIX", -130, 20, 300, 130, -2), str(99, -150, -412, 150, -222), str(99, 150, -222, -130, -32, 0.2), card(100, "O PADRÃO", 0, 240, 360, 84, 1.5, true), under(100, -130, 290, 260)] },
+  { bg: "chapaCarvao", els: [clip(98, "AÇÚCAR", "XVI–XVII", -150, -360, 300, 130, -4), clip(98, "OURO", "XVIII", 150, -170, 300, 130, 3, ), clip(98, "CAFÉ", "XIX", -130, 20, 300, 130, -2), str(99, -150, -412, 150, -222), str(99, 150, -222, -130, -32, 0.2), card(100, "O PADRÃO", 0, 240, 360, 84, 1.5, true), under(100, -130, 290, 260)] },
   // 18 — A economia brasileira era organizada
-  { bg: "parchment", els: [big(102, "ECONOMIA", -390, 110, PALETTE.inkDark), icon(103, "brazil", 0, -110, 0.95), card(105, "ORGANIZADA", 0, 230, 420, 80, -1.2)] },
+  { bg: "papelGelo", els: [big(102, "ECONOMIA", -390, 110, PALETTE.carvao), icon(103, "brazil", 0, -110, 0.95), card(105, "ORGANIZADA", 0, 230, 420, 80, -1.2)] },
   // 19 — a partir da necessidade de quem comprava nossos produtos
-  { bg: "wood", els: [card(109, "NECESSIDADE DE", 0, -440, 440, 70, -1.5), icon(110, "scale", 0, -130, 1.05), card(112, "QUEM COMPRAVA", 0, 230, 500, 84, 1.5, true)] },
+  { bg: "lambeWall", els: [card(109, "NECESSIDADE DE", 0, -440, 440, 70, -1.5), icon(110, "scale", 0, -130, 1.05), card(112, "QUEM COMPRAVA", 0, 230, 500, 84, 1.5, true)] },
   // 20 — e não da necessidade de quem vivia aqui.
-  { bg: "wood", els: [icon(118, "people", 0, -230, 0.9), card(120, "QUEM VIVIA AQUI", 0, 40, 520, 92, -2), cross(122, 0, 40, 500, 110), card(116, "NÃO", 0, 240, 220, 80, 2, true)] },
+  { bg: "lambeWall", els: [icon(118, "people", 0, -230, 0.9), card(120, "QUEM VIVIA AQUI", 0, 40, 520, 92, -2), cross(122, 0, 40, 500, 110), card(116, "NÃO", 0, 240, 220, 80, 2, true)] },
   // 21 — O historiador Caio Prado Jr.
-  { bg: "parchment", els: [card(124, "O HISTORIADOR", 0, -440, 420, 70, -2), { k: "photo", aw: 125, key: "caio", x: 0, y: -130, h: 440, rot: -2.5 }, card(125, "CAIO PRADO JÚNIOR", 0, 220, 560, 92, -1.5, true)] },
+  { bg: "papelGelo", els: [card(124, "O HISTORIADOR", 0, -440, 420, 70, -2), { k: "photo", aw: 125, key: "caio", x: 0, y: -130, h: 440, rot: -2.5 }, card(125, "CAIO PRADO JÚNIOR", 0, 220, 560, 92, -1.5, true)] },
   // 22 — desenvolveu essa interpretação através de um conceito
-  { bg: "wood", els: [icon(128, "book", 0, -140, 1.0), seal(130, "1942", 150, -10, 54), card(130, "UMA INTERPRETAÇÃO", 0, 240, 520, 80, 1)] },
+  { bg: "lambeWall", els: [icon(128, "book", 0, -140, 1.0), seal(130, "1942", 150, -10, 54), card(130, "UMA INTERPRETAÇÃO", 0, 240, 520, 80, 1)] },
   // 23 — chamado o sentido da colonização.
-  { bg: "parchment", els: [card(134, "CONCEITO:", 0, -430, 300, 70, -2), big(137, "O SENTIDO", -200, 104, PALETTE.inkDark), ribbon(139, "DA COLONIZAÇÃO", 40, 620, 88), under(139, -200, 140, 400)] },
+  { bg: "papelGelo", els: [card(134, "CONCEITO:", 0, -430, 300, 70, -2), big(137, "O SENTIDO", -200, 104, PALETTE.carvao), ribbon(139, "DA COLONIZAÇÃO", 40, 620, 88), under(139, -200, 140, 400)] },
   // 24 — Agora pensa no Brasil de hoje.
-  { bg: "wood", els: [counter(140, 1526, 2026, 0.8, -340, 180), icon(143, "brazil", 0, -60, 1.0), card(144, "BRASIL DE HOJE", 0, 250, 480, 84, -1, true)], flashAw: 140 },
+  { bg: "lambeWall", els: [counter(140, 1526, 2026, 0.8, -340, 180), icon(143, "brazil", 0, -60, 1.0), card(144, "BRASIL DE HOJE", 0, 250, 480, 84, -1, true)], flashAw: 140 },
   // 25 — Somos grandes exportadores de soja
-  { bg: "parchment", els: [icon(150, "soy", -140, -150, 0.95), arrow(148, -20, -170, 220, -300, -50), card(148, "EXPORTAMOS", 160, -390, 320, 70, 3), card(150, "SOJA", 0, 200, 260, 90, -1.5, true)] },
+  { bg: "papelGelo", els: [icon(150, "soy", -140, -150, 0.95), arrow(148, -20, -170, 220, -300, -50), card(148, "EXPORTAMOS", 160, -390, 320, 70, 3), card(150, "SOJA", 0, 200, 260, 90, -1.5, true)] },
   // 26 — mas importamos boa parte dos fertilizantes
-  { bg: "parchment", els: [card(152, "IMPORTAMOS", -150, -420, 330, 70, -3, true), arrow(152, -230, -330, 10, -180, 60), icon(156, "fertbag", 130, -140, 0.85), card(156, "FERTILIZANTES", 0, 210, 500, 86, 1.2)] },
+  { bg: "papelGelo", els: [card(152, "IMPORTAMOS", -150, -420, 330, 70, -3, true), arrow(152, -230, -330, 10, -180, 60), icon(156, "fertbag", 130, -140, 0.85), card(156, "FERTILIZANTES", 0, 210, 500, 86, 1.2)] },
   // 27 — Exportamos minério de ferro
-  { bg: "wood", els: [icon(162, "ore", -120, -150, 0.95), arrow(161, 0, -170, 230, -300, -50), card(161, "EXPORTAMOS", 150, -400, 320, 70, 2), card(164, "MINÉRIO DE FERRO", 0, 210, 520, 84, -1.5, true)] },
+  { bg: "lambeWall", els: [icon(162, "ore", -120, -150, 0.95), arrow(161, 0, -170, 230, -300, -50), card(161, "EXPORTAMOS", 150, -400, 320, 70, 2), card(164, "MINÉRIO DE FERRO", 0, 210, 520, 84, -1.5, true)] },
   // 28 — mas importamos máquinas sofisticadas
-  { bg: "wood", els: [card(166, "IMPORTAMOS", -150, -430, 330, 70, -2, true), arrow(166, -230, -340, 0, -200, 60), icon(167, "machine", 110, -110, 0.85), card(168, "MÁQUINAS SOFISTICADAS", 0, 220, 560, 84, 1)] },
+  { bg: "lambeWall", els: [card(166, "IMPORTAMOS", -150, -430, 330, 70, -2, true), arrow(166, -230, -340, 0, -200, 60), icon(167, "machine", 110, -110, 0.85), card(168, "MÁQUINAS SOFISTICADAS", 0, 220, 560, 84, 1)] },
   // 29 — Isso não significa que continuamos sendo uma colônia.
-  { bg: "parchment", els: [card(174, "NÃO SIGNIFICA", 0, -380, 440, 80, -2), stamp(180, "COLÔNIA", 0, -90, -9, 96), cross(180, 0, -90, 520, 150, 0.25), card(177, "CONTINUAR SENDO", 0, 220, 480, 78, 1.5, true)], flashAw: 180 },
+  { bg: "papelGelo", els: [card(174, "NÃO SIGNIFICA", 0, -380, 440, 80, -2), stamp(180, "COLÔNIA", 0, -90, -9, 96), cross(180, 0, -90, 520, 150, 0.25), card(177, "CONTINUAR SENDO", 0, 220, 480, 78, 1.5, true)], flashAw: 180 },
   // 30 — O Brasil desenvolveu indústrias, universidades e tecnologias próprias
-  { bg: "cork", els: [icon(183, "factory", 150, -350, 0.55), card(184, "INDÚSTRIAS", -110, -330, 340, 74, -3), card(185, "UNIVERSIDADES", 60, -100, 400, 74, 2), card(187, "TECNOLOGIAS", -60, 130, 360, 74, -2, true), str(185, -110, -360, 60, -130), str(187, 60, -130, -60, 100)] },
+  { bg: "chapaCarvao", els: [icon(183, "factory", 150, -350, 0.55), card(184, "INDÚSTRIAS", -110, -330, 340, 74, -3), card(185, "UNIVERSIDADES", 60, -100, 400, 74, 2), card(187, "TECNOLOGIAS", -60, 130, 360, 74, -2, true), str(185, -110, -360, 60, -130), str(187, 60, -130, -60, 100)] },
   // 31 — mas ainda enfrentamos ... dependência econômica.
-  { bg: "wood", els: [card(193, "DESAFIO HISTÓRICO", 0, -430, 480, 74, -1.5), icon(196, "chain", 0, -160, 1.0), card(198, "DEPENDÊNCIA", 0, 150, 470, 92, 1.5, true), card(199, "ECONÔMICA", 0, 250, 360, 70, -1)] },
+  { bg: "lambeWall", els: [card(193, "DESAFIO HISTÓRICO", 0, -430, 480, 74, -1.5), icon(196, "chain", 0, -160, 1.0), card(198, "DEPENDÊNCIA", 0, 150, 470, 92, 1.5, true), card(199, "ECONÔMICA", 0, 250, 360, 70, -1)] },
   // 32 — E é justamente por isso que a industrialização é tão importante.
-  { bg: "parchment", els: [icon(202, "factory", 0, -360, 0.6), icon(207, "gear", -100, -130, 0.75), icon(207, "gear", 115, -50, 0.55, 0.3, 0.12), card(207, "INDUSTRIALIZAÇÃO", 0, 200, 560, 92, -1, true), under(210, -220, 258, 440)] },
+  { bg: "papelGelo", els: [icon(202, "factory", 0, -360, 0.6), icon(207, "gear", -100, -130, 0.75), icon(207, "gear", 115, -50, 0.55, 0.3, 0.12), card(207, "INDUSTRIALIZAÇÃO", 0, 200, 560, 92, -1, true), under(210, -220, 258, 440)] },
   // 33 — Não basta possuir riqueza natural
-  { bg: "wood", els: [card(211, "NÃO BASTA", 0, -430, 330, 74, -2, true), icon(214, "goldbars", 0, -150, 1.0), card(214, "RIQUEZA NATURAL", 0, 210, 520, 84, 1.2)] },
+  { bg: "lambeWall", els: [card(211, "NÃO BASTA", 0, -430, 330, 74, -2, true), icon(214, "goldbars", 0, -150, 1.0), card(214, "RIQUEZA NATURAL", 0, 210, 520, 84, 1.2)] },
   // 34 — é preciso dominar a tecnologia necessária para transformá-la
-  { bg: "parchment", els: [card(217, "É PRECISO DOMINAR", 0, -430, 500, 74, 1.5), icon(220, "gear", 0, -140, 1.05), card(220, "A TECNOLOGIA", 0, 200, 470, 88, -1.2, true)] },
+  { bg: "papelGelo", els: [card(217, "É PRECISO DOMINAR", 0, -430, 500, 74, 1.5), icon(220, "gear", 0, -140, 1.05), card(220, "A TECNOLOGIA", 0, 200, 470, 88, -1.2, true)] },
   // 35 — porque existe uma diferença gigantesca
-  { bg: "cork", els: [big(228, "≠", -230, 300, PALETTE.crimsonBright), card(228, "UMA DIFERENÇA", 0, 120, 470, 84, -2), card(229, "GIGANTESCA", 0, 225, 420, 84, 1.5, true)] },
+  { bg: "chapaCarvao", els: [big(228, "≠", -230, 300, PALETTE.granitoTexto), card(228, "UMA DIFERENÇA", 0, 120, 470, 84, -2), card(229, "GIGANTESCA", 0, 225, 420, 84, 1.5, true)] },
   // 36 — entre possuir riqueza e possuir o controle sobre as riquezas que você produz (motif loop)
-  { bg: "wood", els: [big(230, "BRASIL", -330, 160, PALETTE.goldAged), icon(230, "brazil", 0, -110, 1.05), card(232, "POSSUIR RIQUEZA", 0, 160, 450, 74, -1.5), card(236, "POSSUIR O CONTROLE", 0, 255, 560, 86, 1.2, true), seal(236, "BR", 200, -10, 60)] },
+  { bg: "lambeWall", els: [big(230, "BRASIL", -330, 160, PALETTE.ocre), icon(230, "brazil", 0, -110, 1.05), card(232, "POSSUIR RIQUEZA", 0, 160, 450, 74, -1.5), card(236, "POSSUIR O CONTROLE", 0, 255, 560, 86, 1.2, true), seal(236, "BR", 200, -10, 60)] },
 ];
 
 // ---------------------------------------------------------------- tempo
@@ -206,7 +206,7 @@ function drawArrow(ctx: CanvasRenderingContext2D, e: Extract<El, { k: "arrow" }>
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const pass of [0, 1]) {
-    ctx.strokeStyle = pass === 0 ? "rgba(10,6,2,0.4)" : PALETTE.crimsonBright;
+    ctx.strokeStyle = pass === 0 ? "rgba(37, 40, 42,0.4)" : PALETTE.granito;
     ctx.lineWidth = pass === 0 ? 9 : 7;
     const off = pass === 0 ? 4 : 0;
     ctx.beginPath();
@@ -220,7 +220,7 @@ function drawArrow(ctx: CanvasRenderingContext2D, e: Extract<El, { k: "arrow" }>
     const [x, y] = pt(p);
     const [px, py] = pt(p - 0.06);
     const a = Math.atan2(y - py, x - px);
-    ctx.fillStyle = PALETTE.crimsonBright;
+    ctx.fillStyle = PALETTE.granito;
     ctx.beginPath();
     ctx.moveTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14);
     ctx.lineTo(x + Math.cos(a + 2.5) * 26, y + Math.sin(a + 2.5) * 26);
@@ -245,16 +245,16 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       const s = 0.85 + 0.15 * pop;
       ctx.scale(s, s);
       ctx.globalAlpha = clamp01(dt / 0.2);
-      const size = fitFont(ctx, e.text, FONTS.editorial, e.size, W - 90);
-      ctx.font = `700 ${size}px ${FONTS.editorial}`;
+      const size = fitFont(ctx, e.text, FONTS.manchete, e.size, W - 90);
+      ctx.font = `700 ${size}px ${FONTS.manchete}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       applyZShadow(ctx, -140, -350, undefined, 0.9);
-      ctx.fillStyle = e.color ?? PALETTE.goldAged;
+      ctx.fillStyle = e.color ?? inkFor(CUR_BG).accent;
       ctx.fillText(e.text, 0, 0);
       clearShadow(ctx);
       ctx.lineWidth = 2;
-      ctx.strokeStyle = "rgba(20,10,4,0.7)";
+      ctx.strokeStyle = "rgba(37, 40, 42,0.7)";
       ctx.strokeText(e.text, 0, 0);
       ctx.restore();
       return;
@@ -267,15 +267,17 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       ctx.translate(0, e.y);
       const s = done ? 0.9 + 0.1 * easeOutBack(clamp01((dt - e.dur) / 0.25)) : 0.9;
       ctx.scale(s, s);
-      ctx.font = `700 ${e.size}px ${FONTS.editorial}`;
+      ctx.font = `700 ${e.size}px ${FONTS.manchete}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       applyZShadow(ctx, -140, -350, undefined, 0.9);
-      ctx.fillStyle = done ? PALETTE.crimsonBright : PALETTE.goldAged;
+      // Papel gelo: carvão correndo, granito no fim. Palco escuro: gelo correndo, ocre no fim (ocre nunca é texto sobre gelo).
+      const light = CUR_BG === "papelGelo";
+      ctx.fillStyle = light ? (done ? PALETTE.granito : PALETTE.carvao) : (done ? PALETTE.ocre : PALETTE.gelo);
       ctx.fillText(String(v), 0, 0);
       clearShadow(ctx);
       ctx.lineWidth = 2.2;
-      ctx.strokeStyle = "rgba(20,10,4,0.72)";
+      ctx.strokeStyle = "rgba(37, 40, 42,0.72)";
       ctx.strokeText(String(v), 0, 0);
       ctx.restore();
       return;
@@ -293,7 +295,7 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       ctx.drawImage(img, -ww / 2, -hh / 2, ww, hh);
       clearShadow(ctx);
       ctx.restore();
-      drawRedPin(ctx, e.x, e.y - e.h / 2 + 14, 0.9);
+      drawTape(ctx, e.x, e.y - e.h / 2 + 14, 0.9);
       return;
     }
     case "icon": {
@@ -313,17 +315,17 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       ctx.scale(pop, pop);
       drawTornPaperCard(ctx, {
         cx: 0, cy: 0, w: e.w, h: e.h, rotDeg: e.rot ?? 0,
-        fill: e.accent ? "#E8CDA2" : "#DEC096", seed: Math.round(e.x + e.y + e.w + e.aw * 7), zDepth: 145,
+        fill: e.accent ? "#F2EEE4" : "#F2EEE4", seed: Math.round(e.x + e.y + e.w + e.aw * 7), zDepth: 145,
       });
       ctx.rotate(((e.rot ?? 0) * Math.PI) / 180);
-      const fam = e.size ? FONTS.editorial : FONTS.typewriter;
+      const fam = e.size ? FONTS.manchete : FONTS.texto;
       const size = fitFont(ctx, e.text, fam, e.size ?? Math.round(e.h * 0.46), e.w - 44);
       ctx.font = `700 ${size}px ${fam}`;
-      ctx.fillStyle = e.accent ? PALETTE.crimsonAccent : PALETTE.inkDark;
+      ctx.fillStyle = e.accent ? PALETTE.granito : PALETTE.carvao;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(e.text, 0, 2);
-      if (e.pins !== false) drawRedPin(ctx, -e.w / 2 + 26, -e.h / 2 + 8, 0.8);
+      if (e.pins !== false) drawTape(ctx, -e.w / 2 + 26, -e.h / 2 + 8, 0.8);
       ctx.restore();
       return;
     }
@@ -336,16 +338,16 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       return;
     }
     case "seal":
-      drawWaxSeal(ctx, e.x, e.y, e.r, e.label, pop);
+      drawSeal(ctx, e.x, e.y, e.r, e.label, pop);
       return;
     case "string": {
-      drawRedPin(ctx, e.x1, e.y1, 0.85);
-      drawRedString(ctx, e.x1, e.y1, e.x2, e.y2, lin, 22);
-      if (lin >= 1) drawRedPin(ctx, e.x2, e.y2, 0.85);
+      drawTape(ctx, e.x1, e.y1, 0.85);
+      drawGranitoLine(ctx, e.x1, e.y1, e.x2, e.y2, lin, 22);
+      if (lin >= 1) drawTape(ctx, e.x2, e.y2, 0.85);
       return;
     }
     case "under":
-      drawHandUnderline(ctx, e.x, e.y, e.w, lin, PALETTE.crimsonBright);
+      drawHandUnderline(ctx, e.x, e.y, e.w, lin, PALETTE.granito);
       return;
     case "arrow":
       drawArrow(ctx, e, lin);
@@ -354,7 +356,7 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       const p = clamp01(dt / 0.35);
       ctx.save();
       ctx.translate(e.x, e.y);
-      ctx.strokeStyle = PALETTE.crimsonBright;
+      ctx.strokeStyle = PALETTE.granito;
       ctx.lineWidth = 11;
       ctx.lineCap = "round";
       const a = clamp01(p * 2);
@@ -379,14 +381,14 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, tSec: number): void {
       ctx.scale(s, s);
       ctx.globalAlpha = 0.25 + 0.65 * p;
       const size = e.size ?? 64;
-      ctx.font = `900 ${size}px ${FONTS.condensed}`;
+      ctx.font = `900 ${size}px ${FONTS.manchete}`;
       const tw = ctx.measureText(e.text).width;
-      ctx.strokeStyle = PALETTE.crimsonBright;
+      ctx.strokeStyle = PALETTE.granito;
       ctx.lineWidth = 7;
       ctx.strokeRect(-tw / 2 - 24, -size * 0.75, tw + 48, size * 1.5);
       ctx.lineWidth = 2.5;
       ctx.strokeRect(-tw / 2 - 14, -size * 0.62, tw + 28, size * 1.24);
-      ctx.fillStyle = PALETTE.crimsonBright;
+      ctx.fillStyle = PALETTE.granito;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(e.text, 0, 4);
@@ -427,7 +429,7 @@ export function layoutReport(): string[] {
   return BEAT_BOXES.flatMap((bx, i) => layoutProblems(bx).map((m) => `beat ${i}: ${m}`));
 }
 
-function drawBackdrop(ctx: CanvasRenderingContext2D, img: HTMLImageElement, mult = 1.12): void {
+function drawBackdrop(ctx: CanvasRenderingContext2D, img: CanvasImageSource, mult = 1.12): void {
   const dw = W * mult;
   const dh = H * mult;
   const x0 = -dw / 2;
@@ -447,7 +449,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, img: HTMLImageElement, mult
 // ---------------------------------------------------------------- legenda karaokê (1 linha)
 interface SubGroup { idx: number[]; start: number; end: number }
 let SUBS: SubGroup[] | null = null;
-const SUB_FONT = `800 46px "Avenir Next Condensed", "Futura", "Helvetica Neue", sans-serif`;
+const SUB_FONT = `600 46px "Barlow", "Avenir Next", "Helvetica Neue", sans-serif`; // Barlow 600, caixa de frase (2026-12-12)
 const SUB_MAX_W = W - 110;
 
 function buildSubs(ctx: CanvasRenderingContext2D): SubGroup[] {
@@ -455,7 +457,7 @@ function buildSubs(ctx: CanvasRenderingContext2D): SubGroup[] {
   ctx.font = SUB_FONT;
   const groups: SubGroup[] = [];
   let cur: number[] = [];
-  const width = (ids: number[]) => ctx.measureText(ids.map((i) => WORDS[i].w.toUpperCase()).join(" ")).width;
+  const width = (ids: number[]) => ctx.measureText(ids.map((i) => WORDS[i].w).join(" ")).width;
   const flush = () => {
     if (cur.length) groups.push({ idx: cur, start: WORDS[cur[0]].s, end: WORDS[cur[cur.length - 1]].e });
     cur = [];
@@ -485,7 +487,7 @@ function drawSubtitle(ctx: CanvasRenderingContext2D, tSec: number): void {
   ctx.save();
   ctx.font = SUB_FONT;
   ctx.textBaseline = "middle";
-  const words = g.idx.map((i) => WORDS[i].w.toUpperCase());
+  const words = g.idx.map((i) => WORDS[i].w);
   const space = ctx.measureText(" ").width + 8;
   const widths = words.map((w) => ctx.measureText(w).width);
   const total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
@@ -508,13 +510,13 @@ function drawSubtitle(ctx: CanvasRenderingContext2D, tSec: number): void {
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     ctx.shadowColor = "rgba(0,0,0,0.55)";
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 3;
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = "#140C05";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#25282A";
     ctx.strokeText(w, 0, 0);
     ctx.shadowColor = "transparent";
-    ctx.fillStyle = isActive ? OCHRE : spoken ? "#F4EBDD" : "rgba(244,235,221,0.72)";
+    ctx.fillStyle = isActive ? OCHRE : spoken ? "#F2EEE4" : "rgba(242, 238, 228,0.72)";
     ctx.fillText(w, 0, 0);
     ctx.restore();
     x += widths[k] + space;
@@ -536,7 +538,7 @@ function renderEndCard(ctx: CanvasRenderingContext2D, f: number, tLocal: number,
   const cam = sampleCamera25D(f - CUT_FRAMES[END_BEAT], END_CAM);
   ctx.save();
   applyLayerTransform(ctx, cam, -350, W, H);
-  drawBackdrop(ctx, assets.wood, 1.14);
+  drawBackdrop(ctx, getStage("lambeWall", 1, 2.2), 1.14);
   ctx.restore();
   ctx.save();
   applyLayerTransform(ctx, cam, 0, W, H);
@@ -550,8 +552,7 @@ function renderEndCard(ctx: CanvasRenderingContext2D, f: number, tLocal: number,
 
   ctx.restore();
   applyPostProcess(ctx, f, assets, {
-    vxPxPerSec: cam.vxPxPerSec, vyPxPerSec: cam.vyPxPerSec,
-    vignetteMode: "tight_spotlight", vignetteStrength: 0.62, flashAlpha: 0, warmTintAlpha: 0.1,
+    vxPxPerSec: cam.vxPxPerSec, vyPxPerSec: cam.vyPxPerSec, flashAlpha: 0,
   });
   void tLocal;
 }
@@ -569,7 +570,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, frameIndex: number, a
   const beat = BEATS[b];
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = "#0C0803";
+  ctx.fillStyle = "#25282A";
   ctx.fillRect(0, 0, W, H);
 
   if (b === END_BEAT) {
@@ -577,7 +578,8 @@ export function renderFrame(ctx: CanvasRenderingContext2D, frameIndex: number, a
     return;
   }
   const cam = fitCameraToSafeArea(sampleCamera25D(local, beatCamera(b, len)), BEAT_BOXES[b]);
-  const bgImg = beat.bg === "wood" ? assets.wood : beat.bg === "parchment" ? assets.parchment : assets.cork;
+  CUR_BG = beat.bg;
+  const bgImg = getStage(beat.bg, 1, beat.bg === "lambeWall" ? 2.2 : 1.0); // desfoque de profundidade do Z0
 
   ctx.save();
   applyLayerTransform(ctx, cam, -350, W, H);
@@ -602,10 +604,7 @@ export function renderFrame(ctx: CanvasRenderingContext2D, frameIndex: number, a
   applyPostProcess(ctx, f, assets, {
     vxPxPerSec: cam.vxPxPerSec,
     vyPxPerSec: cam.vyPxPerSec,
-    vignetteMode: beat.bg === "cork" ? "tight_spotlight" : "standard",
-    vignetteStrength: beat.bg === "parchment" ? 0.62 : 0.55,
     flashAlpha: flash,
-    warmTintAlpha: 0.13,
   });
 
   SUBS_K.draw(ctx, tSec);

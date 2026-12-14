@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-Prepara assets para o motor Documentário Retrô 2.5D:
-- Padroniza backdrops 9:16 com recorte de margem opcional (para bordas escuras) e viés quente R-B
+Prepara assets para o motor de colagem 2.5D (mundo do Centro, @urafazitos, 2026-12-12):
+- Os palcos padrão (lambeWall, papelGelo, chapaCarvao) são procedurais (templates/engine/stages.ts) e não precisam
+  de imagem. `--backdrop` só serve para um fundo fotográfico próprio (ex.: foto real de parede de lambe), que é
+  padronizado em 9:16 e convertido para P&B neutro (sem viés quente; madeira e pergaminho estão fora do sistema)
 - Remove fundo branco sólido (#FFFFFF) de cutouts via flood-fill a partir das bordas + anti-halo
 - Suporta `:enclosed_white` para objetos vazados (correntes, engrenagens) sem áreas brancas opacas
 - Gera textura fibrosa `paper_fiber_overlay.png` e 12 frames de grão 16mm `grain_00..11.png` (12 fps)
@@ -16,8 +18,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 
-def warm_grade_rgb(arr: np.ndarray, target_rb: float = 42.0, strength: float = 0.45) -> np.ndarray:
-    """Ajusta suavemente a temperatura R-B em direção ao alvo documental quente (+38..+48)."""
+def neutral_grade_rgb(arr: np.ndarray, target_rb: float | None = None, strength: float = 0.45) -> np.ndarray:
+    """Sem alvo: devolve a imagem como está. Com alvo: aproxima a média R-B dele (use 0..10 para neutro)."""
+    if target_rb is None:
+        return arr.astype(np.uint8)
     f = arr.astype(np.float32)
     cur_rb = float((f[..., 0] - f[..., 2]).mean())
     delta = (target_rb - cur_rb) * strength
@@ -33,7 +37,7 @@ def prepare_backdrop(
     target_w: int = 1080,
     target_h: int = 1920,
     crop_margin_pct: float = 0.0,
-    target_rb: float = 42.0,
+    target_rb: float | None = None,
 ) -> None:
     img = Image.open(src_path).convert("RGB")
     sw, sh = img.size
@@ -49,7 +53,9 @@ def prepare_backdrop(
     x0 = (nw - target_w) // 2
     y0 = (nh - target_h) // 2
     cropped = resized.crop((x0, y0, x0 + target_w, y0 + target_h))
-    graded = warm_grade_rgb(np.array(cropped), target_rb=target_rb, strength=0.45)
+    # Fundo fotográfico vira P&B neutro: a cor do vídeo vem dos blocos da paleta, não da foto.
+    gray = np.array(cropped.convert("L"), dtype=np.float32)
+    graded = neutral_grade_rgb(np.stack([gray, gray, gray], axis=-1), target_rb=target_rb, strength=0.45)
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(graded).save(dst_path, format="PNG", optimize=True)
 
@@ -106,11 +112,10 @@ def remove_white_bg_floodfill(
     alpha_img = Image.fromarray(alpha, mode="L").filter(ImageFilter.GaussianBlur(radius=1.0))
     alpha_arr = np.clip((np.array(alpha_img, dtype=np.float32) - 55.0) * (255.0 / 185.0), 0.0, 255.0).astype(np.uint8)
 
-    graded_rgb = warm_grade_rgb(arr[..., :3], target_rb=target_rb, strength=0.35)
+    graded_rgb = neutral_grade_rgb(arr[..., :3], target_rb=target_rb, strength=0.35)
     edge_mask = (alpha_arr > 0) & (alpha_arr < 220)
-    graded_rgb[edge_mask, 0] = np.clip(graded_rgb[edge_mask, 0].astype(np.int16) - 24, 0, 255).astype(np.uint8)
-    graded_rgb[edge_mask, 1] = np.clip(graded_rgb[edge_mask, 1].astype(np.int16) - 28, 0, 255).astype(np.uint8)
-    graded_rgb[edge_mask, 2] = np.clip(graded_rgb[edge_mask, 2].astype(np.int16) - 34, 0, 255).astype(np.uint8)
+    for ch in range(3):  # anti-halo neutro (escurece a borda por igual, sem puxar para o quente)
+        graded_rgb[edge_mask, ch] = np.clip(graded_rgb[edge_mask, ch].astype(np.int16) - 28, 0, 255).astype(np.uint8)
 
     out_rgba = np.dstack([graded_rgb, alpha_arr])
     ys, xs = np.where(alpha_arr > 10)
@@ -140,7 +145,7 @@ def generate_analog_textures(out_dir: Path, w: int = 720, h: int = 1280, seed: i
     out_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed)
 
-    base = np.full((h, w, 3), [232.0, 222.0, 202.0], dtype=np.float32)
+    base = np.full((h, w, 3), [242.0, 238.0, 228.0], dtype=np.float32)  # gelo
     fine = rng.normal(0.0, 9.5, (h, w, 1)).astype(np.float32)
     h_fibers = rng.normal(0.0, 4.0, (h, 1, 1)).astype(np.float32)
     v_fibers = rng.normal(0.0, 3.0, (1, w, 1)).astype(np.float32)
@@ -155,7 +160,7 @@ def generate_analog_textures(out_dir: Path, w: int = 720, h: int = 1280, seed: i
         rx = int(rng.integers(35, 160))
         ry = int(rng.integers(35, 160))
         a = int(rng.integers(6, 16))
-        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(120, 82, 42, a))
+        draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(37, 40, 42, a))  # manchas carvão, nunca café
     overlay = overlay.filter(ImageFilter.GaussianBlur(radius=28))
     paper_final = Image.alpha_composite(paper_img.convert("RGBA"), overlay).convert("RGB")
     paper_final.save(out_dir / "paper_fiber_overlay.png", format="PNG", optimize=True)
@@ -165,7 +170,7 @@ def generate_analog_textures(out_dir: Path, w: int = 720, h: int = 1280, seed: i
         coarse = rng.normal(0.0, 14.0, (h // 2, w // 2))
         coarse_up = np.repeat(np.repeat(coarse, 2, axis=0), 2, axis=1)
         g = np.clip(g + coarse_up, 20, 235).astype(np.uint8)
-        rgb = np.stack([g, g, np.clip(g.astype(np.int16) - 6, 0, 255).astype(np.uint8)], axis=-1)
+        rgb = np.stack([g, g, g], axis=-1)  # grão neutro
         img = Image.fromarray(rgb, mode="RGB")
         d = ImageDraw.Draw(img)
         for _ in range(int(rng.integers(5, 11))):
@@ -178,7 +183,7 @@ def generate_analog_textures(out_dir: Path, w: int = 720, h: int = 1280, seed: i
             sx = int(rng.integers(40, w - 40))
             sy0 = int(rng.integers(0, h - 220))
             sy1 = sy0 + int(rng.integers(60, 200))
-            d.line([(sx, sy0), (sx + int(rng.integers(-2, 3)), sy1)], fill=(195, 185, 165), width=1)
+            d.line([(sx, sy0), (sx + int(rng.integers(-2, 3)), sy1)], fill=(190, 190, 190), width=1)
         img.save(out_dir / f"grain_{idx:02d}.png", format="PNG", optimize=True)
 
 
@@ -186,13 +191,13 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Prepara backdrops, cutouts e texturas 12fps para o motor 2.5D.")
     p.add_argument("--raw-dir", type=Path, required=True, help="Diretório com imagens brutas")
     p.add_argument("--out-dir", type=Path, required=True, help="Diretório de saída dos assets prontos")
-    p.add_argument("--backdrop", action="append", default=[], help="nome_arquivo[:crop_margin_pct] (ex: parchment.png:0.045)")
+    p.add_argument("--backdrop", action="append", default=[], help="fundo fotográfico opcional: nome_arquivo[:crop_margin_pct] (ex: parede_lambe.jpg:0.03)")
     p.add_argument("--cutout", action="append", default=[], help="nome_arquivo[:enclosed_white] (ex: chains.png:enclosed_white)")
     p.add_argument("--backdrop-width", type=int, default=1080)
     p.add_argument("--backdrop-height", type=int, default=1920)
     p.add_argument("--canvas-width", type=int, default=720)
     p.add_argument("--canvas-height", type=int, default=1280)
-    p.add_argument("--target-rb", type=float, default=42.0)
+    p.add_argument("--target-rb", type=float, default=None, help="opcional: alvo de média R-B (0..10 = neutro); padrão sem ajuste")
     p.add_argument("--seed", type=int, default=1848)
     p.add_argument("--skip-textures", action="store_true")
     return p.parse_args()

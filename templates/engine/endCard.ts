@@ -2,7 +2,7 @@
  * Cartão final com CTA, sem molduras (padrão @urafazitos, ver references/padrao-reels-cta-e-karaoke.md).
  *
  * Objetivo: quem vê pensa "vou seguir". O protagonista é a proposta de valor, não a marca.
- * - Retrato do autor recortado em P&B (scripts/cutout_portrait.py) integrado ao palco, com halo quente.
+ * - Retrato do autor recortado em P&B (scripts/cutout_portrait.py) sobre o palco, com sombra dura (sem halo nem vinheta).
  * - Manchete de valor em 2 linhas (gelo + ocre) e o botão "SEGUE" grande como CTA principal; logo pequeno.
  * - Proibido: cartão/placa, borda na foto, bloco ocre atrás da foto, código "T.01", linha de fonte,
  *   frase genérica ("salva e segue") ou eco da tese do vídeo.
@@ -44,19 +44,9 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
   const C = END_CARD_COLORS;
   const cx = W / 2;
 
-  // Escurece o palco para o texto respirar + halo quente atrás do retrato
+  // Véu carvão chapado para o texto respirar (sem halo quente, sem degradê)
   ctx.save();
-  const dim = ctx.createLinearGradient(0, 0, 0, H);
-  dim.addColorStop(0, "rgba(12,8,4,0.15)");
-  dim.addColorStop(0.5, "rgba(12,8,4,0.45)");
-  dim.addColorStop(1, "rgba(12,8,4,0.6)");
-  ctx.fillStyle = dim;
-  ctx.fillRect(0, 0, W, H);
-  const halo = ctx.createRadialGradient(cx, 360, 40, cx, 380, 330);
-  halo.addColorStop(0, "rgba(255,214,150,0.42)");
-  halo.addColorStop(1, "rgba(255,214,150,0)");
-  ctx.globalCompositeOperation = "screen";
-  ctx.fillStyle = halo;
+  ctx.fillStyle = "rgba(37,40,42,0.55)";
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
@@ -67,9 +57,10 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
   ctx.save();
   ctx.globalAlpha = clamp01(t / 0.25);
   ctx.translate(cx, 150 + ph / 2 + (1 - pP) * 40);
-  ctx.shadowColor = "rgba(8,5,2,0.55)";
-  ctx.shadowBlur = 26;
-  ctx.shadowOffsetY = 10;
+  ctx.shadowColor = "rgba(20,22,23,0.7)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 8;
+  ctx.shadowOffsetY = 8;
   ctx.drawImage(c.portrait, -pw / 2, -ph / 2, pw, ph);
   ctx.restore();
 
@@ -78,7 +69,7 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
   ctx.textBaseline = "middle";
   const hard = (fn: () => void) => {
     ctx.save();
-    ctx.shadowColor = "rgba(10,7,4,0.85)";
+    ctx.shadowColor = "rgba(20,22,23,0.85)";
     ctx.shadowOffsetX = 4;
     ctx.shadowOffsetY = 4;
     fn();
@@ -120,7 +111,7 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, t: number, c: EndCard
     ctx.scale(pB * pulse, pB * pulse);
     const bw = c.sub ? 380 : 500;
     const bh = c.sub ? 64 : 92;
-    ctx.fillStyle = "rgba(10,7,4,0.8)";
+    ctx.fillStyle = "rgba(20,22,23,0.8)";
     ctx.beginPath();
     ctx.roundRect(-bw / 2 + 5, -bh / 2 + 5, bw, bh, 3);
     ctx.fill();

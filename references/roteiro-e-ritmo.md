@@ -4,52 +4,53 @@ Guia operacional para estruturar o texto falado, transformar cada cláusula em c
 
 ---
 
-## 1. Estrutura Narrativa por Duração
+## 1. Estrutura Narrativa por Duração (Ritmo Calmo 2026-12-14)
 
-| Duração | Nº de Beats | Total de Palavras (`2.2–2.9 WPS`) | Curva Dramática |
+| Duração | Nº de Cenas Temáticas (`ASL 4.0–7.5 s`) | Total de Palavras (`2.2–3.1 WPS`) | Curva Dramática |
 | :--- | :--- | :--- | :--- |
-| **`10s` (`300f`)** | `3` beats principais (com `1` whip interno = `5–6` sub-beats medidos) | `24 – 30` palavras (`4` cláusulas) | **B1 (`0–3.3s`) Hook + Ano** → **B2 (`3.3–6.7s`) Conflito + Virada ("Mas...")** → **B3 (`6.7–10.0s`) Síntese + Motif Loop** |
-| **`30s` (`900f`)** | `8 – 10` beats | `70 – 88` palavras | Pergunta/Fato absurdo → Contexto histórico → Escassez/Conflito → Virada com data → Consequência + Flash → Loop no cenário inicial |
-| **`45–50s` (`1350–1500f`)** | `13 – 15` beats | `95 – 115` palavras | Hook físico → Âncora temporal → Escalada de ação (`3` micro-cenas no mesmo palco) → *"Mas aqui está a parte louca"* → Morph/Enumeração → Linha do tempo comparativa → Fecho |
+| **`10s` (`300f`)** | `2 – 3` cenas acumulativas | `24 – 30` palavras | **C1 (`0–5.0s`) Hook + Dado** → **C2 (`5.0–10.0s`) Virada + Motif Loop** |
+| **`30s` (`900f`)** | `5 – 7` cenas | `70 – 88` palavras | Pergunta/Fato concreto → Contexto → Conflito → Virada → Loop no cenário inicial |
+| **`60–89s` (`1800–2670f`)** | `12 – 18` cenas + Endcard | `150 – 285` palavras | Hook → Cenário cotidiano → Conceito → Problema → Exemplo concreto → Síntese + Motif Loop → Endcard na última frase |
 
-### Regras de Escrita
-1. **Cláusulas de `4.5 a 7.5` palavras:** cada pausa ou vírgula corresponde a uma mudança de câmera, entrada de placa ou alfinete.
-2. **Mapeamento Substantivo → Objeto Tátil:** nunca deixe texto sem ancoragem física:
-   - *Ano/Século* → contador rolante em `Z1` atrás de objeto + sublinhado vermelho ou selo de cera.
-   - *Exploração / Dados / Evidências* → 3 recortes de jornal (`drawArchivalClipping`) presos por alfinetes vermelhos e conectados com barbante vermelho (`drawRedString`).
-   - *Virada / Contradição ("Mas...", "Ignoraram")* → faixa de papel curvada 2.5D (`drawCurvedRibbon`) varrendo o sujeito + troca de palavra gigante atrás (`Z1`).
-   - *Ruptura / Libertação* → emblema central com pulso de escala + partículas douradas/carmim + placa rasgada com dois alfinetes.
-3. **Motif Loop Obrigatório:** o objeto ou palco de abertura (ex.: o livreto vermelho na bancada de madeira) **deve reaparecer** no beat final em escala menor ou integrado ao encerramento para fechar o arco visual.
+### Regras de Escrita e Acúmulo Visual
+1. **Blocos temáticos de `4.0 a 7.5` segundos:** agrupe 2–3 cláusulas conectadas na mesma cena para que o espectador leia e absorva cada ideia com conforto, sem cortes frenéticos.
+2. **Entrada progressiva sem poluir:** o elemento âncora entra no corte (`d: -0.15` na primeira palavra da cena) e os cartões/conectores complementares vão entrando suavemente (`easeOutCubic`) em posições livres dentro de `x ∈ [40, 680]`, `y ∈ [64, 975]`.
+3. **Mapeamento Substantivo → Objeto Tátil:** nunca deixe texto sem ancoragem física:
+   - *Ano/Século* → contador rolante em `Z1` atrás de objeto + sublinhado de caneta ocre ou selo chapado (`drawSeal`).
+   - *Exploração / Dados / Evidências* → 3 recortes de jornal (`drawArchivalClipping`) presos com fita crepe e ligados por golpes de granito (`drawGranitoLine`).
+   - *Virada / Contradição ("Mas...", "Ignoraram")* → faixa ocre curvada 2.5D (`drawCurvedRibbon`) varrendo o sujeito + troca de palavra gigante atrás (`Z1`).
+   - *Ruptura / Libertação* → emblema central com pulso de escala + placa rasgada presa com duas fitas.
+3. **Motif Loop Obrigatório:** o objeto ou palco de abertura (ex.: o livreto na parede de lambe) **deve reaparecer** no beat final em escala menor ou integrado ao encerramento para fechar o arco visual.
+4. **Palco por função:** `lambeWall` para rua, povo e conflito; `papelGelo` para documento, dado e conceito; `chapaCarvao` para manchete e virada. Alterne palco claro e escuro entre beats vizinhos.
 
 ---
 
-## 2. Templates de Prompts para `image-generator`
+## 2. Fundos e Recortes (mundo do Centro, 2026-12-12)
 
-Sempre gere os fundos (`9:16`) separados dos objetos/personagens (`1:1` ou `3:4` em **fundo `#FFFFFF` puro**). Evite estilo cartoon moderno ou vetorial chapado; exija estética de **gravura de época pintada / fotografia documental analógica quente**.
+**Fundos:** não gere fundo em gerador de imagem. Os três palcos (`lambeWall`, `papelGelo`, `chapaCarvao`) saem prontos de `getStage()` em `templates/engine/stages.ts`. Se quiser um fundo fotográfico próprio (ex.: foto real de uma parede de lambe), passe em `prepare_assets.py --backdrop`: ele vira P&B neutro.
 
-### Template A — Backdrop Bancada de Madeira (`9:16`)
-> Vertical 9:16 top-down photograph/illustration for a retro analog documentary collage backdrop: rustic horizontal dark aged wooden workbench planks (`#3B2818`, `#5C3E24`, `#22160D`) with rich wood grain, subtle dark ink stains, warm tungsten spotlight illumination in the center fading smoothly to darker vignette edges. Tactile vintage editorial texture, warm sepia-amber color temperature, NO text, NO objects on top of the wood, NO logos.
+**Pessoas, obras, lugares e objetos reais:** use foto real (`fetch_commons.py`) tratada em P&B com retícula (`stylize_photo.py`). É a regra; ilustração é exceção.
 
-### Template B — Backdrop Pergaminho com Gravura (`9:16`)
-> Vertical 9:16 aged warm sepia-cream fibrous parchment paper (`#D5B78E` to `#B89668`) with subtle coffee stains, clean open lighter center for collage cutouts, and faint 19th-century sepia woodcut engraving etching in the lower and outer margins depicting `[TEMA: ex. industrial smokestacks and gears / nautical maps]`. Full-bleed edge-to-edge paper without black outer borders, NO text, NO numbers.
-*(Nota: se a imagem gerada vier com borda preta nas pontas, use `--backdrop nome.png:0.045` no `prepare_assets.py`.)*
+**Objetos e emblemas sem foto:** colagem de foto real em P&B com retícula sobre bloco chapado (ocre, granito ou gelo), ou ícone preenchido de sinalização desenhado em código (`icons.ts`). Se precisar gerar no image-generator, use o template abaixo e trate o resultado com `stylize_photo.py`.
 
-### Template C — Cutout de Objeto / Emblema (`1:1` sobre `#FFFFFF`)
-> Square 1:1 isolated prop illustration for 2.5D paper cutout animation: vintage 19th-century `[DESCRIÇÃO DO OBJETO]` rendered in painted woodcut / analog documentary collage style with rich tactile texture and warm sepia/crimson/gold tones (`#8B1E1B`, `#D8AB71`, `#2D1D11`).
-> CRITICAL: Centered cleanly with generous margin inside the frame on a PURE SOLID WHITE (`#FFFFFF`) background. NO drop shadows on the white background, NO readable text, NO cropped edges.
-*(Nota: se o objeto tiver furos internos vazados — como elos de corrente ou aros — e não tiver partes brancas opacas internas, passe `--cutout nome.png:enclosed_white` no `prepare_assets.py`.)*
+### Template A — Objeto para colagem (`1:1` sobre `#FFFFFF`)
+> Square 1:1 isolated real-world photograph of `[OBJETO]`, documentary press photo, hard direct light, high contrast, black and white, centered with generous margin on a PURE SOLID WHITE (`#FFFFFF`) background. NO drop shadow on the background, NO text, NO gradient, NO 3D render, NO cartoon, NO sepia.
+*(Depois: `prepare_assets.py --cutout nome.png` para tirar o branco e `stylize_photo.py` se quiser a retícula. Objeto vazado (corrente, aro): `--cutout nome.png:enclosed_white`.)*
 
-### Template D — Cutout de Personagem Histórico (`3:4` sobre `#FFFFFF`)
-> Vertical 3:4 isolated portrait cutout illustration for 2.5D documentary animation: waist-up portrait of `[PERSONAGEM]` in vintage painted engraving / archival collage style (warm sepia-amber tones, tactile etched shading, subtle crimson accent, NOT modern cartoon or anime). Centered with generous margin on all sides on a PURE SOLID WHITE (`#FFFFFF`) background. NO drop shadow on the background, NO text, NO frame.
+### Template B — Personagem sem foto livre (`3:4` sobre `#FFFFFF`)
+> Vertical 3:4 waist-up black and white documentary portrait of `[PERSONAGEM]`, press photo look, hard light, high contrast, centered with generous margin on a PURE SOLID WHITE (`#FFFFFF`) background. NO text, NO frame, NO sepia, NOT cartoon or painting.
+*(Prefira sempre a foto real do verbete; avise quando a licença for restrita.)*
 
 ---
 
 ## 3. Tipografia Offline e Hierarquia
 
-Ordem de fallback testada para renderização nítida em Canvas/Playwright no macOS (sem depender de internet no render headless):
+Fontes do sistema do Rafazitos (`FONTS` em `drawUtils.ts`). Carregue os TTF com `FontFace` antes do primeiro quadro (a skill não instala fontes; os arquivos estão em `MemoriaIA/design-systems/rafazitos/assets/fonts/`, ver `design-systems/FONTES.md`):
 
-| Papel | Pilha `font-family` | Cor Padrão | Uso |
+| Papel | Fonte | Cor Padrão | Uso |
 | :--- | :--- | :--- | :--- |
-| **Editorial Dramática (`editorial`)** | `"Didot", "Baskerville", "Georgia", serif` | `#962420` (carmim) ou `#E7BD91` (creme-ouro) ou `#1A1008` | Anos gigantes, títulos `Z1` atrás do sujeito, placas finais |
-| **Máquina de Escrever (`typewriter`)** | `"American Typewriter", "Courier New", monospace` | `#1A1008` ou `#8B1E1B` | Etiquetas de contexto, datas, sublinhas de recortes de jornal |
-| **Display Condensada (`condensed`)** | `"Copperplate", "Baskerville", "Georgia", serif` | `#1A1008` / `#D8AB71` | Carimbos, emblemas e rodapés |
+| **Manchete (`FONTS.manchete`)** | Barlow Condensed 700, caixa alta | Gelo ou ocre no palco escuro; carvão no papel gelo | Anos gigantes, títulos `Z1` atrás do sujeito, placas, carimbos, botão |
+| **Texto (`FONTS.texto`)** | Barlow 400/600, caixa de frase | Carvão no papel; gelo no escuro | Etiquetas, sublinhas de recortes, legenda karaokê (600) |
+| **Caneta (`FONTS.caneta`)** | Caveat Brush, ocre, −6° | Ocre | Opcional: no máximo uma anotação por vídeo |
+
+Nunca itálico, Didot, Baskerville, máquina de escrever ou Copperplate.

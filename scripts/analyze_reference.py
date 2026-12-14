@@ -430,6 +430,13 @@ def frame_light_metrics(frame_rgb: np.ndarray, lap_var: float) -> dict[str, floa
     center_luma = float(luma[int(0.30 * h) : int(0.70 * h), int(0.30 * w) : int(0.70 * w)].mean())
     vignette_ratio = float(corners.mean()) / max(1.0, center_luma)
 
+    # Paleta do @urafazitos (2026-12-12): nada de azul e nada de branco puro.
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    sat = (mx - mn) / np.maximum(mx, 1.0)
+    blue = (b > r + 18) & (b >= g) & (sat > 0.25) & (mx > 40)
+    pure_white = (mn >= 250)
+
     return {
         "luma_mean": round(float(luma.mean()), 2),
         "luma_p5": round(p5, 2),
@@ -439,6 +446,8 @@ def frame_light_metrics(frame_rgb: np.ndarray, lap_var: float) -> dict[str, floa
         "warm_cool_rb": round(float((r - b).mean()), 2),
         "vignette_corner_to_center_ratio": round(vignette_ratio, 3),
         "laplacian_var": round(float(lap_var), 2),
+        "blue_pct": round(float(blue.mean() * 100.0), 3),
+        "pure_white_pct": round(float(pure_white.mean() * 100.0), 3),
     }
 
 
@@ -672,6 +681,8 @@ def run_full_analysis(video_path: Path, vtt_path: Path | None = None) -> tuple[d
             "mean_warm_cool_rb": round(float(np.mean([b["light"]["warm_cool_rb"] for b in beats])), 2),
             "mean_vignette_ratio": round(float(np.mean([b["light"]["vignette_corner_to_center_ratio"] for b in beats])), 3),
             "mean_laplacian_var": round(float(np.mean([b["light"]["laplacian_var"] for b in beats])), 2),
+            "max_blue_pct": round(float(np.max([b["light"].get("blue_pct", 0.0) for b in beats])), 3),
+            "max_pure_white_pct": round(float(np.max([b["light"].get("pure_white_pct", 0.0) for b in beats])), 3),
         },
         "audio": audio_stats,
         "beats": beats,
